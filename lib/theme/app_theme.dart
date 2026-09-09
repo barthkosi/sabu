@@ -1,22 +1,28 @@
 import 'package:flutter/material.dart';
+import 'app_colors.dart';
 import 'app_typography.dart';
 
 class AppTheme {
   const AppTheme._();
 
-  static final typographyLight = AppTypography.regular(
-    color: const Color(0xFF1E1E1E),
-  );
+  static const colorsLight = AppColors.light;
+  static const colorsDark = AppColors.dark;
 
-  static final typographyDark = AppTypography.regular(
-    color: const Color(0xFFF5F5F5),
-  );
+  static final typographyLight = AppTypography.regular(colorsLight);
+  static final typographyDark = AppTypography.regular(colorsDark);
 
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
-      extensions: [typographyLight],
+      scaffoldBackgroundColor: colorsLight.bgPrimary,
+      colorScheme: ColorScheme.light(
+        surface: colorsLight.bgPrimary,
+        surfaceContainer: colorsLight.bgSecondary,
+        onSurface: colorsLight.contentPrimary,
+        onSurfaceVariant: colorsLight.contentSecondary,
+      ),
+      extensions: [colorsLight, typographyLight],
       textTheme: TextTheme(
         displayLarge: typographyLight.display,
         headlineLarge: typographyLight.h1,
@@ -37,7 +43,14 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      extensions: [typographyDark],
+      scaffoldBackgroundColor: colorsDark.bgPrimary,
+      colorScheme: ColorScheme.dark(
+        surface: colorsDark.bgPrimary,
+        surfaceContainer: colorsDark.bgSecondary,
+        onSurface: colorsDark.contentPrimary,
+        onSurfaceVariant: colorsDark.contentSecondary,
+      ),
+      extensions: [colorsDark, typographyDark],
       textTheme: TextTheme(
         displayLarge: typographyDark.display,
         headlineLarge: typographyDark.h1,
