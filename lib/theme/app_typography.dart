@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_colors.dart';
 
 @immutable
 class AppTypography extends ThemeExtension<AppTypography> {
@@ -44,16 +45,16 @@ class AppTypography extends ThemeExtension<AppTypography> {
     required this.labelSm,
   });
 
-  factory AppTypography.regular({Color color = const Color(0xFF1E1E1E)}) {
+  factory AppTypography.regular(AppColors colors) {
     return AppTypography(
-      // Headings
+      // Headings -> contentPrimary
       display: TextStyle(
         fontFamily: displayFont,
         fontSize: 64,
         height: 1.5,
         letterSpacing: -0.64,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentPrimary,
       ),
       h1: TextStyle(
         fontFamily: headingFont,
@@ -61,7 +62,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.2,
         letterSpacing: -1.28,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentPrimary,
       ),
       h2: TextStyle(
         fontFamily: headingFont,
@@ -69,7 +70,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.2,
         letterSpacing: -0.96,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentPrimary,
       ),
       h3: TextStyle(
         fontFamily: headingFont,
@@ -77,7 +78,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.2,
         letterSpacing: -0.80,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentPrimary,
       ),
       h4: TextStyle(
         fontFamily: headingFont,
@@ -85,17 +86,17 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.2,
         letterSpacing: -0.48,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentPrimary,
       ),
 
-      // Body
+      // Body -> contentSecondary
       bodyLgMedium: TextStyle(
         fontFamily: bodyFont,
         fontSize: 16,
         height: 1.5,
         letterSpacing: 0,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentSecondary,
       ),
       bodyL: TextStyle(
         fontFamily: bodyFont,
@@ -103,7 +104,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.5,
         letterSpacing: 0,
         fontWeight: FontWeight.w400,
-        color: color,
+        color: colors.contentSecondary,
       ),
       bodyMdMedium: TextStyle(
         fontFamily: bodyFont,
@@ -111,7 +112,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.5,
         letterSpacing: 0,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentSecondary,
       ),
       bodyMd: TextStyle(
         fontFamily: bodyFont,
@@ -119,7 +120,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.5,
         letterSpacing: 0,
         fontWeight: FontWeight.w400,
-        color: color,
+        color: colors.contentSecondary,
       ),
       bodySmMedium: TextStyle(
         fontFamily: bodyFont,
@@ -127,7 +128,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.5,
         letterSpacing: 0,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentSecondary,
       ),
       bodyS: TextStyle(
         fontFamily: bodyFont,
@@ -135,17 +136,17 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.5,
         letterSpacing: 0,
         fontWeight: FontWeight.w400,
-        color: color,
+        color: colors.contentSecondary,
       ),
 
-      // Labels
+      // Labels -> contentTertiary
       labelLg: TextStyle(
         fontFamily: labelFont,
         fontSize: 16,
         height: 1.2,
         letterSpacing: -0.16,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentTertiary,
       ),
       labelMd: TextStyle(
         fontFamily: labelFont,
@@ -153,7 +154,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.2,
         letterSpacing: -0.14,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentTertiary,
       ),
       labelSm: TextStyle(
         fontFamily: labelFont,
@@ -161,7 +162,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         height: 1.2,
         letterSpacing: -0.12,
         fontWeight: FontWeight.w500,
-        color: color,
+        color: colors.contentTertiary,
       ),
     );
   }
@@ -225,5 +226,5 @@ class AppTypography extends ThemeExtension<AppTypography> {
 
 extension TypographyContext on BuildContext {
   AppTypography get typography =>
-      Theme.of(this).extension<AppTypography>() ?? AppTypography.regular();
+      Theme.of(this).extension<AppTypography>() ?? AppTypography.regular(AppColors.dark);
 }
