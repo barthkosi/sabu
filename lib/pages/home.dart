@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/icon_button_base.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -11,12 +12,18 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = context.typography;
     final colors = context.colors;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.light,
+        systemNavigationBarContrastEnforced: false,
       ),
       child: Scaffold(
         backgroundColor: colors.bgPrimary,
@@ -26,19 +33,19 @@ class HomePage extends StatelessWidget {
             // Custom app bar
             Container(
               color: colors.bgPrimary,
-              padding: const EdgeInsets.only(top: 4, left: 16, right: 16, bottom: 4),
+              padding: const EdgeInsets.only(top: 12, left: 16, right: 16, bottom: 8),
               child: SafeArea(
                 bottom: false,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Home', style: type.h1),
+                    Text('Sabu', style: type.h1),
                     Row(
                       spacing: 8,
                       children: [
                         IconButtonBase(
                           onTap: () {},
-                          svgAsset: 'assets/icons/settings.svg',
+                          svgAsset: 'assets/icons/history.svg',
                           backgroundColor: colors.bgSecondary,
                           iconColor: colors.contentPrimary,
                         ),
@@ -57,62 +64,76 @@ class HomePage extends StatelessWidget {
 
             // Scrollable content
             Expanded(
-              child: SafeArea(
-                top: false, // top inset already handled by the bar above
-                child: ListView(
-                  padding: const EdgeInsets.all(16.0),
-                  children: [
-                    Text('Colour Tokens', style: type.h2),
-                    const SizedBox(height: 16),
-                    _ColorRow(label: 'bg-primary (#141414)', color: colors.bgPrimary),
-                    _ColorRow(label: 'bg-secondary (#1D1D1D)', color: colors.bgSecondary),
-                    _ColorRow(label: 'bg-tertiary (#FFFFFF 4%)', color: colors.bgTertiary),
-                    _ColorRow(label: 'bg-inverse (#FFFFFF)', color: colors.bgInverse),
-                    const SizedBox(height: 12),
-                    _ColorRow(label: 'content-primary (#FFFFFF 100%)', color: colors.contentPrimary),
-                    _ColorRow(label: 'content-secondary (#FFFFFF 80%)', color: colors.contentSecondary),
-                    _ColorRow(label: 'content-tertiary (#FFFFFF 50%)', color: colors.contentTertiary),
-                    _ColorRow(label: 'content-inverse (#141414 100%)', color: colors.contentInverse),
-                    const Divider(height: 40),
-                    Text('Headings (Default contentPrimary)', style: type.h2),
-                    const SizedBox(height: 16),
-                    Text('Display', style: type.display),
-                    const SizedBox(height: 12),
-                    Text('Heading 1', style: type.h1),
-                    const SizedBox(height: 12),
-                    Text('Heading 2', style: type.h2),
-                    const SizedBox(height: 12),
-                    Text('Heading 3', style: type.h3),
-                    const SizedBox(height: 12),
-                    Text('Heading 4', style: type.h4),
-                    const Divider(height: 40),
-                    Text('Body Typography (Default contentSecondary)', style: type.h2),
-                    const SizedBox(height: 16),
-                    Text('Body Large Medium', style: type.bodyLgMedium),
-                    const SizedBox(height: 8),
-                    Text('Body Large Regular', style: type.bodyL),
-                    const SizedBox(height: 8),
-                    Text('Body Medium Medium', style: type.bodyMdMedium),
-                    const SizedBox(height: 8),
-                    Text('Body Medium Regular', style: type.bodyMd),
-                    const SizedBox(height: 8),
-                    Text('Body Small Medium', style: type.bodySmMedium),
-                    const SizedBox(height: 8),
-                    Text('Body Small Regular', style: type.bodyS),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Body Medium with Override to contentPrimary',
-                      style: type.bodyMd.copyWith(color: colors.contentPrimary),
-                    ),
-                    const Divider(height: 40),
-                    Text('Labels (Default contentTertiary)', style: type.h2),
-                    const SizedBox(height: 16),
-                    Text('Label Large', style: type.labelLg),
-                    const SizedBox(height: 8),
-                    Text('Label Medium', style: type.labelMd),
-                    const SizedBox(height: 8),
-                    Text('Label Small', style: type.labelSm),
-                  ],
+              child: SingleChildScrollView(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
+                  child: Column(
+                    spacing: 20,
+                    children: [
+                      // Page content goes here
+                      Container(
+                        padding: const EdgeInsets.only(top: 12, bottom: 32),
+                        width: double.infinity,   
+                        alignment: Alignment.center,                     
+                        child: Column(
+                          spacing: 8,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                              decoration: BoxDecoration(
+                                color: colors.bgSecondary,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 4,
+                                children: [
+                                    Text('Due this Week', style: type.labelMd.copyWith(color: colors.contentPrimary)),
+                                    SvgPicture.asset(
+                                     'assets/icons/chevron-down.svg', // Path to your SVG asset
+                                      width: 20,
+                                      height: 20,
+                                      colorFilter: ColorFilter.mode(colors.contentPrimary, BlendMode.srcIn),
+                                        ),                                  
+                                 ]
+                              ),
+                            ),
+                            Text('\$223.45', style: type.display.copyWith(letterSpacing: -5.0)),
+                            
+                          ],
+                        )
+                      ),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Column(
+                          spacing: 16,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              child: Row(
+                                spacing: 4,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
+                                  Text('Sort', style: type.labelSm.copyWith(color: colors.contentPrimary)),
+                                ],
+                              ),
+                            ),
+                            Column(
+                              spacing: 8,
+                              children: List.generate(
+                                20,
+                                (index) => Text(
+                                  'Subscriptions - 5',
+                                  style: type.labelLg.copyWith(color: colors.contentPrimary),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -123,35 +144,3 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class _ColorRow extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _ColorRow({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final type = context.typography;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: color,
-              border: Border.all(color: Colors.white24, width: 1),
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(label, style: type.bodyMd),
-          ),
-        ],
-      ),
-    );
-  }
-}
