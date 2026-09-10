@@ -55,6 +55,7 @@ class AppTypography extends ThemeExtension<AppTypography> {
         letterSpacing: -0.64,
         fontWeight: FontWeight.w500,
         color: colors.contentPrimary,
+        fontFeatures: const [FontFeature.proportionalFigures(),],
       ),
       h1: TextStyle(
         fontFamily: headingFont,
