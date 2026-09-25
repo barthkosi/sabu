@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../widgets/icon_button_base.dart';
+import '../widgets/app_button.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class HomePage extends StatelessWidget {
@@ -121,17 +122,38 @@ class HomePage extends StatelessWidget {
                             ),
                             Column(
                               spacing: 8,
-                              children: List.generate(
-                                20,
-                                (index) => Text(
-                                  'Subscriptions - 5',
-                                  style: type.labelLg.copyWith(color: colors.contentPrimary),
-                                ),
-                              ),
+                              children: [
+                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
+                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
+                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
+                              ],
                             ),
                           ],
                         ),
-                      )
+                      ),
+                      Column(
+                        spacing: 12,
+                        children: [
+                          AppButton(
+                            label: 'Primary',
+                            variant: AppButtonVariant.primary,
+                            width: AppButtonWidth.fill,
+                            onTap: () {},
+                          ),
+                          AppButton(
+                            label: 'Secondary',
+                            variant: AppButtonVariant.secondary,
+                            width: AppButtonWidth.fill,
+                            onTap: () {},
+                          ),
+                          AppButton(
+                            label: 'Destructive',
+                            variant: AppButtonVariant.destructive,
+                            width: AppButtonWidth.fill,
+                            onTap: () {},
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
