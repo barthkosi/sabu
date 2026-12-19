@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabu/models/catalog.dart';
-import 'package:sabu/models/subscription.dart';
 import 'package:sabu/pages/home.dart';
 import 'package:sabu/state/subscription_scope.dart';
 import 'package:sabu/theme/app_theme.dart';
@@ -129,5 +128,53 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     expect(find.text('Edits saved'), findsNothing);
     expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('outside tap slides the details sheet down', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('subscription-2')));
+    await tester.pumpAndSettle();
+    final openTop = tester.getTopLeft(find.text('Times Paid')).dy;
+
+    await tester.tapAt(const Offset(200, 80));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.text('Times Paid'), findsOneWidget);
+    final midTop = tester.getTopLeft(find.text('Times Paid')).dy;
+    expect(midTop, greaterThan(openTop));
+
+    await tester.pumpAndSettle();
+    expect(find.text('Times Paid'), findsNothing);
+  });
+
+  testWidgets('edit swaps details content without replaying the sheet', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('subscription-2')));
+    await tester.pumpAndSettle();
+    final openTop = tester.getTopLeft(find.byKey(const Key('sheet-handle'))).dy;
+
+    await tester.tap(find.byKey(const Key('details-continue')));
+    await tester.pump();
+    expect(find.byKey(const Key('price-field')), findsOneWidget);
+    expect(find.text('Times Paid'), findsNothing);
+    final editTop = tester.getTopLeft(find.byKey(const Key('sheet-handle'))).dy;
+    expect((editTop - openTop).abs(), lessThan(80));
+    expect(editTop, lessThan(500));
+
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('price-field')), findsOneWidget);
+    final settledTop = tester
+        .getTopLeft(find.byKey(const Key('sheet-handle')))
+        .dy;
+    expect((settledTop - openTop).abs(), lessThan(80));
+    expect(settledTop, lessThan(500));
   });
 }

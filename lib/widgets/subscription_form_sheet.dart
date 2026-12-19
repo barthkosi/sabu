@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -182,137 +181,71 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final type = context.typography;
-    final media = MediaQuery.of(context);
-    final bottom = math.max(
-      media.viewPadding.bottom + 2,
-      media.viewInsets.bottom,
-    );
-    final maxHeight = media.size.height - media.viewPadding.top - 20 - bottom;
 
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: widget.onBack,
-              behavior: HitTestBehavior.opaque,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: bottom,
-            child: SlidingSheetPanel(
-              onDismiss: widget.onBack,
-              builder: (handle) => ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: Material(
-                  color: colors.bgSecondary,
-                  borderRadius: BorderRadius.circular(32),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      CustomScrollView(
-                        shrinkWrap: true,
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-                            sliver: SliverToBoxAdapter(
-                              child: _FormBody(
-                                service: widget.service,
-                                imagePath: widget.imagePath,
-                                price: _price,
-                                currency: _currency,
-                                category: _category,
-                                cycle: _cycle,
-                                startDate: _startDate,
-                                freeTrial: _freeTrial,
-                                trialStart: _trialStart,
-                                trialEnd: _trialEnd,
-                                reminder: _reminder,
-                                onCurrency: (fieldContext) async {
-                                  final value = await _pick(
-                                    fieldContext,
-                                    currencyOptions,
-                                    _currency,
-                                  );
-                                  if (value != null) {
-                                    setState(() => _currency = value);
-                                  }
-                                },
-                                onCategory: (fieldContext) async {
-                                  final value = await _pick(
-                                    fieldContext,
-                                    categoryOptions,
-                                    _category,
-                                  );
-                                  if (value != null) {
-                                    setState(() => _category = value);
-                                  }
-                                },
-                                onCycle: (fieldContext) async {
-                                  final value = await _pick(
-                                    fieldContext,
-                                    cycleOptions,
-                                    _cycle,
-                                  );
-                                  if (value != null) {
-                                    setState(() => _cycle = value);
-                                  }
-                                },
-                                onStartDate: () async {
-                                  final value = await _pickDate(_startDate);
-                                  if (value != null) {
-                                    setState(() => _startDate = value);
-                                  }
-                                },
-                                onTrialChanged: (value) {
-                                  setState(() => _freeTrial = value);
-                                },
-                                onTrialStart: () async {
-                                  final value = await _pickDate(_trialStart);
-                                  if (value != null) {
-                                    setState(() => _trialStart = value);
-                                  }
-                                },
-                                onTrialEnd: () async {
-                                  final value = await _pickDate(_trialEnd);
-                                  if (value != null) {
-                                    setState(() => _trialEnd = value);
-                                  }
-                                },
-                                onAddReminder: () {
-                                  setState(() => _reminder = true);
-                                },
-                                onRemoveReminder: () {
-                                  setState(() => _reminder = false);
-                                },
-                                onBack: widget.onBack,
-                                onContinue: _submit,
-                                submitLabel: widget.submitLabel,
-                                titleStyle: type.h2,
-                                labelStyle: type.labelMd.copyWith(
-                                  color: colors.contentPrimary,
-                                ),
-                                placeholderStyle: type.labelSm,
-                                valueStyle: type.labelSm.copyWith(
-                                  color: colors.contentPrimary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      Positioned(top: 0, left: 0, right: 0, child: handle),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _FormBody(
+      service: widget.service,
+      imagePath: widget.imagePath,
+      price: _price,
+      currency: _currency,
+      category: _category,
+      cycle: _cycle,
+      startDate: _startDate,
+      freeTrial: _freeTrial,
+      trialStart: _trialStart,
+      trialEnd: _trialEnd,
+      reminder: _reminder,
+      onCurrency: (fieldContext) async {
+        final value = await _pick(fieldContext, currencyOptions, _currency);
+        if (value != null) {
+          setState(() => _currency = value);
+        }
+      },
+      onCategory: (fieldContext) async {
+        final value = await _pick(fieldContext, categoryOptions, _category);
+        if (value != null) {
+          setState(() => _category = value);
+        }
+      },
+      onCycle: (fieldContext) async {
+        final value = await _pick(fieldContext, cycleOptions, _cycle);
+        if (value != null) {
+          setState(() => _cycle = value);
+        }
+      },
+      onStartDate: () async {
+        final value = await _pickDate(_startDate);
+        if (value != null) {
+          setState(() => _startDate = value);
+        }
+      },
+      onTrialChanged: (value) {
+        setState(() => _freeTrial = value);
+      },
+      onTrialStart: () async {
+        final value = await _pickDate(_trialStart);
+        if (value != null) {
+          setState(() => _trialStart = value);
+        }
+      },
+      onTrialEnd: () async {
+        final value = await _pickDate(_trialEnd);
+        if (value != null) {
+          setState(() => _trialEnd = value);
+        }
+      },
+      onAddReminder: () {
+        setState(() => _reminder = true);
+      },
+      onRemoveReminder: () {
+        setState(() => _reminder = false);
+      },
+      onBack: widget.onBack,
+      onContinue: _submit,
+      submitLabel: widget.submitLabel,
+      titleStyle: type.h2,
+      labelStyle: type.labelMd.copyWith(color: colors.contentPrimary),
+      placeholderStyle: type.labelSm,
+      valueStyle: type.labelSm.copyWith(color: colors.contentPrimary),
     );
   }
 }

@@ -74,14 +74,103 @@ class _HomePageState extends State<HomePage> {
   late bool _sortMenuOpen;
   late SubscriptionSort _sort;
   final _sortKey = GlobalKey();
+  final _sheetKey = GlobalKey<AppSheetState>();
+  final _addKey = GlobalKey<AddServiceSheetState>();
   Timer? _toastTimer;
 
-  bool get _sheetOpen =>
-      _addOpen ||
+  bool get _modalOpen =>
       _service != null ||
       _viewIndex != null ||
       _confirming ||
       _deleteIndex != null;
+
+  bool get _sheetOpen => _addOpen || _modalOpen;
+
+  void _closeSheet(VoidCallback afterClose) {
+    final sheet = _sheetKey.currentState;
+    if (sheet == null) {
+      afterClose();
+      return;
+    }
+    sheet.close(afterClose);
+  }
+
+  void _dismissAdd() {
+    final add = _addKey.currentState;
+    if (add == null) {
+      _closeAdd();
+      return;
+    }
+    add.dismiss();
+  }
+
+  void _onSheetDismiss() {
+    if (_confirming) {
+      _backToEdit();
+      return;
+    }
+    if (_deleteIndex != null) {
+      _closeSheet(() => setState(() => _deleteIndex = null));
+      return;
+    }
+    if (_service != null && _editingIndex != null) {
+      _backFromEdit();
+      return;
+    }
+    if (_service != null) {
+      _closeSheet(_closeForm);
+      return;
+    }
+    if (_viewIndex != null) {
+      _closeSheet(() => setState(() => _viewIndex = null));
+    }
+  }
+
+  Widget _sheetChild(List<Subscription> subscriptions) {
+    if (_confirming &&
+        _draft != null &&
+        _editingIndex != null &&
+        _editingIndex! < subscriptions.length) {
+      return ConfirmEditsSheet(
+        before: subscriptions[_editingIndex!],
+        after: _draft!,
+        iconAsset: serviceForSubscription(_draft!).heroIcon,
+        iconFile: _draft!.iconFile,
+        onBack: _backToEdit,
+        onContinue: _applyEdit,
+      );
+    }
+    if (_deleteIndex != null && _deleteIndex! < subscriptions.length) {
+      return DeleteSubscriptionSheet(
+        name: subscriptions[_deleteIndex!].name,
+        onCancel: () => _closeSheet(() => setState(() => _deleteIndex = null)),
+        onDelete: _applyDelete,
+      );
+    }
+    if (_service != null) {
+      return SubscriptionFormSheet(
+        service: _service!,
+        imagePath: _imagePath,
+        seed: _editingIndex != null ? _formSeed : widget.seed,
+        onBack: _editingIndex != null
+            ? _backFromEdit
+            : () => _closeSheet(_closeForm),
+        onContinue: _onFormContinue,
+        submitLabel: _editingIndex != null ? 'Save' : 'Continue',
+      );
+    }
+    final index = _viewIndex;
+    if (index == null || index >= subscriptions.length) {
+      return const SizedBox.shrink();
+    }
+    return SubscriptionDetailsSheet(
+      subscription: subscriptions[index],
+      iconAsset: serviceForSubscription(subscriptions[index]).heroIcon,
+      iconFile: subscriptions[index].iconFile,
+      onBack: () => _closeSheet(() => setState(() => _viewIndex = null)),
+      onContinue: () => _openEdit(index),
+    );
+  }
 
   @override
   void initState() {
@@ -346,17 +435,17 @@ class _HomePageState extends State<HomePage> {
         if (_confirming) {
           _backToEdit();
         } else if (_deleteIndex != null) {
-          setState(() => _deleteIndex = null);
+          _closeSheet(() => setState(() => _deleteIndex = null));
         } else if (_service != null && _editingIndex != null) {
           _backFromEdit();
         } else if (_service != null) {
-          _closeForm();
+          _closeSheet(_closeForm);
         } else if (_viewIndex != null) {
-          setState(() => _viewIndex = null);
+          _closeSheet(() => setState(() => _viewIndex = null));
         } else if (_sortMenuOpen) {
           setState(() => _sortMenuOpen = false);
         } else {
-          setState(() => _addOpen = false);
+          _dismissAdd();
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -615,47 +704,17 @@ class _HomePageState extends State<HomePage> {
                 ),
               if (_addOpen)
                 AddServiceSheet(
+                  key: _addKey,
                   initialExpanded: widget.expandAddSheet,
                   onSelect: _openService,
                   onDismiss: _closeAdd,
                   pickImage: widget.pickImage,
                 ),
-              if (_service != null)
-                SubscriptionFormSheet(
-                  service: _service!,
-                  imagePath: _imagePath,
-                  seed: _editingIndex != null ? _formSeed : widget.seed,
-                  onBack: _editingIndex != null ? _backFromEdit : _closeForm,
-                  onContinue: _onFormContinue,
-                  submitLabel: _editingIndex != null ? 'Save' : 'Continue',
-                ),
-              if (_viewIndex != null && _viewIndex! < subscriptions.length)
-                SubscriptionDetailsSheet(
-                  subscription: subscriptions[_viewIndex!],
-                  iconAsset: serviceForSubscription(
-                    subscriptions[_viewIndex!],
-                  ).heroIcon,
-                  iconFile: subscriptions[_viewIndex!].iconFile,
-                  onBack: () => setState(() => _viewIndex = null),
-                  onContinue: () => _openEdit(_viewIndex!),
-                ),
-              if (_confirming &&
-                  _draft != null &&
-                  _editingIndex != null &&
-                  _editingIndex! < subscriptions.length)
-                ConfirmEditsSheet(
-                  before: subscriptions[_editingIndex!],
-                  after: _draft!,
-                  iconAsset: serviceForSubscription(_draft!).heroIcon,
-                  iconFile: _draft!.iconFile,
-                  onBack: _backToEdit,
-                  onContinue: _applyEdit,
-                ),
-              if (_deleteIndex != null && _deleteIndex! < subscriptions.length)
-                DeleteSubscriptionSheet(
-                  name: subscriptions[_deleteIndex!].name,
-                  onCancel: () => setState(() => _deleteIndex = null),
-                  onDelete: _applyDelete,
+              if (_modalOpen)
+                AppSheet(
+                  key: _sheetKey,
+                  onDismiss: _onSheetDismiss,
+                  child: _sheetChild(subscriptions),
                 ),
               if (_toast != null)
                 Positioned(
