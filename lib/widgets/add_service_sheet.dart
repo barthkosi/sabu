@@ -14,6 +14,8 @@ class AddServiceSheet extends StatefulWidget {
   final ServiceChosen onSelect;
   final VoidCallback onDismiss;
   final Future<String?> Function() pickImage;
+  final Widget? form;
+  final VoidCallback? onFormBack;
 
   const AddServiceSheet({
     super.key,
@@ -21,6 +23,8 @@ class AddServiceSheet extends StatefulWidget {
     required this.onDismiss,
     required this.pickImage,
     this.initialExpanded = false,
+    this.form,
+    this.onFormBack,
   });
 
   @override
@@ -36,6 +40,8 @@ class AddServiceSheetState extends State<AddServiceSheet>
   late final AnimationController _entrance;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
+  final _formKey = GlobalKey();
+  double? _formHeight;
 
   @override
   void initState() {
@@ -49,6 +55,17 @@ class AddServiceSheetState extends State<AddServiceSheet>
     _searchFocus.addListener(() {
       if (_searchFocus.hasFocus) _expand();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant AddServiceSheet oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.form == null && oldWidget.form != null) {
+      _formHeight = null;
+    }
+    if (widget.form != null && oldWidget.form == null) {
+      _formHeight = null;
+    }
   }
 
   @override
@@ -87,6 +104,13 @@ class AddServiceSheetState extends State<AddServiceSheet>
 
   void _onDrag(DragUpdateDetails details) {
     if (_closing) return;
+    if (widget.form != null) {
+      setState(() {
+        _dragging = true;
+        _dismissDrag = (_dismissDrag + details.delta.dy).clamp(0, 1000);
+      });
+      return;
+    }
     final media = MediaQuery.of(context);
     final travel = _travel(media, media.size.height);
     setState(() {
@@ -107,6 +131,14 @@ class AddServiceSheetState extends State<AddServiceSheet>
     if (_closing) return;
     final velocity = details.velocity.pixelsPerSecond.dy;
     if (_dismissDrag > 96 || (velocity > 700 && _t < 0.15)) {
+      if (widget.form != null) {
+        widget.onFormBack?.call();
+        setState(() {
+          _dragging = false;
+          _dismissDrag = 0;
+        });
+        return;
+      }
       dismiss();
       return;
     }
@@ -149,13 +181,32 @@ class AddServiceSheetState extends State<AddServiceSheet>
     final query = _search.text;
     final searching = query.trim().isNotEmpty;
     final all = allServices.where((service) => service.matchesQuery(query));
+    final showingForm = widget.form != null;
+    final formBottom = math.max(bottomInset, media.viewInsets.bottom);
+    final maxFormHeight = height - media.viewPadding.top - 20 - formBottom;
+    if (showingForm) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.form == null) return;
+        final box = _formKey.currentContext?.findRenderObject() as RenderBox?;
+        if (box == null || !box.hasSize) return;
+        final next = box.size.height + 40;
+        if (_formHeight == next) return;
+        setState(() => _formHeight = next);
+      });
+    }
+    final previousHeight = collapsedHeight + (available - collapsedHeight) * _t;
+    final fittedHeight = math.min(_formHeight ?? previousHeight, maxFormHeight);
+    final sheetLeft = showingForm ? 16.0 : inset;
+    final sheetRight = showingForm ? 16.0 : inset;
+    final sheetTop = showingForm ? height - formBottom - fittedHeight : top;
+    final sheetBottom = showingForm ? formBottom : bottom;
 
     return Positioned.fill(
       child: Stack(
         children: [
           Positioned.fill(
             child: GestureDetector(
-              onTap: dismiss,
+              onTap: showingForm ? widget.onFormBack : dismiss,
               behavior: HitTestBehavior.opaque,
               child: const SizedBox.expand(),
             ),
@@ -166,10 +217,10 @@ class AddServiceSheetState extends State<AddServiceSheet>
                 ? Duration.zero
                 : const Duration(milliseconds: 250),
             curve: Curves.easeOutCubic,
-            left: inset,
-            right: inset,
-            top: top,
-            bottom: bottom,
+            left: sheetLeft,
+            right: sheetRight,
+            top: sheetTop,
+            bottom: sheetBottom,
             child: AnimatedBuilder(
               animation: _entrance,
               builder: (context, child) {
@@ -185,34 +236,77 @@ class AddServiceSheetState extends State<AddServiceSheet>
                 clipBehavior: Clip.antiAlias,
                 child: Stack(
                   children: [
-                    CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-                          sliver: SliverList(
-                            delegate: SliverChildListDelegate([
-                              _SearchField(
-                                controller: _search,
-                                focusNode: _searchFocus,
-                                onTap: _expand,
-                              ),
-                              const SizedBox(height: 20),
-                              if (!searching) ...[
-                                _PopularSection(
-                                  services: popularServices,
+                    if (showingForm)
+                      CustomScrollView(
+                        shrinkWrap: true,
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
+                            sliver: SliverToBoxAdapter(
+                              child:
+                                  NotificationListener<
+                                    SizeChangedLayoutNotification
+                                  >(
+                                    onNotification: (_) {
+                                      WidgetsBinding.instance
+                                          .addPostFrameCallback((_) {
+                                            if (!mounted ||
+                                                widget.form == null) {
+                                              return;
+                                            }
+                                            final box =
+                                                _formKey.currentContext
+                                                        ?.findRenderObject()
+                                                    as RenderBox?;
+                                            if (box == null || !box.hasSize) {
+                                              return;
+                                            }
+                                            final next = box.size.height + 40;
+                                            if (_formHeight == next) return;
+                                            setState(() => _formHeight = next);
+                                          });
+                                      return true;
+                                    },
+                                    child: SizeChangedLayoutNotifier(
+                                      child: KeyedSubtree(
+                                        key: _formKey,
+                                        child: widget.form!,
+                                      ),
+                                    ),
+                                  ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
+                            sliver: SliverList(
+                              delegate: SliverChildListDelegate([
+                                _SearchField(
+                                  controller: _search,
+                                  focusNode: _searchFocus,
+                                  onTap: _expand,
+                                ),
+                                const SizedBox(height: 20),
+                                if (!searching) ...[
+                                  _PopularSection(
+                                    services: popularServices,
+                                    onSelect: _choose,
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                                _AllSection(
+                                  services: all.toList(),
                                   onSelect: _choose,
                                 ),
-                                const SizedBox(height: 16),
-                              ],
-                              _AllSection(
-                                services: all.toList(),
-                                onSelect: _choose,
-                              ),
-                            ]),
+                              ]),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     Positioned(
                       top: 0,
                       left: 0,

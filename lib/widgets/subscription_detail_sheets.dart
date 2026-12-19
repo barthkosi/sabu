@@ -308,54 +308,89 @@ class DeleteSubscriptionSheet extends StatelessWidget {
   }
 }
 
-class UndoToast extends StatelessWidget {
+class UndoToast extends StatefulWidget {
   final String message;
   final VoidCallback onUndo;
 
   const UndoToast({super.key, required this.message, required this.onUndo});
 
   @override
+  State<UndoToast> createState() => _UndoToastState();
+}
+
+class _UndoToastState extends State<UndoToast>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final type = context.typography;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.bgSecondary,
-        borderRadius: BorderRadius.circular(32),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                message,
-                style: type.labelMd.copyWith(color: colors.contentPrimary),
-              ),
-            ),
-            GestureDetector(
-              key: const Key('undo-button'),
-              onTap: onUndo,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.bgTertiary,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Text(
-                    'Undo',
-                    style: type.labelSm.copyWith(color: colors.contentPrimary),
-                  ),
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, (1 - t) * -120),
+          child: child,
+        );
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.bgSecondary,
+          borderRadius: BorderRadius.circular(32),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  widget.message,
+                  style: type.labelMd.copyWith(color: colors.contentPrimary),
                 ),
               ),
-            ),
-          ],
+              GestureDetector(
+                key: const Key('undo-button'),
+                onTap: widget.onUndo,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.bgTertiary,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      'Undo',
+                      style: type.labelSm.copyWith(
+                        color: colors.contentPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

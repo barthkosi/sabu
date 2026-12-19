@@ -78,8 +78,11 @@ class _HomePageState extends State<HomePage> {
   final _addKey = GlobalKey<AddServiceSheetState>();
   Timer? _toastTimer;
 
+  bool get _addFormOpen =>
+      _addOpen && _service != null && _editingIndex == null;
+
   bool get _modalOpen =>
-      _service != null ||
+      (_service != null && !_addFormOpen) ||
       _viewIndex != null ||
       _confirming ||
       _deleteIndex != null;
@@ -274,14 +277,18 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _closeAdd() {
-    setState(() => _addOpen = false);
+    setState(() {
+      _addOpen = false;
+      _service = null;
+      _imagePath = null;
+    });
   }
 
   void _openService(ServiceInfo service, {String? imagePath}) {
     setState(() {
       _service = service;
       _imagePath = imagePath;
-      _addOpen = false;
+      _addOpen = true;
     });
   }
 
@@ -438,6 +445,8 @@ class _HomePageState extends State<HomePage> {
           _closeSheet(() => setState(() => _deleteIndex = null));
         } else if (_service != null && _editingIndex != null) {
           _backFromEdit();
+        } else if (_addFormOpen) {
+          _closeForm();
         } else if (_service != null) {
           _closeSheet(_closeForm);
         } else if (_viewIndex != null) {
@@ -587,35 +596,12 @@ class _HomePageState extends State<HomePage> {
                                           ),
                                         ),
                                       ),
-                                      GestureDetector(
-                                        key: const Key('sort-button'),
+                                      _SortButton(
+                                        sortKey: _sortKey,
+                                        open: _sortMenuOpen,
+                                        label: sortLabel(_sort),
                                         onTap: () => setState(
                                           () => _sortMenuOpen = !_sortMenuOpen,
-                                        ),
-                                        behavior: HitTestBehavior.opaque,
-                                        child: Opacity(
-                                          key: _sortKey,
-                                          opacity: _sortMenuOpen ? 0.6 : 1,
-                                          child: Row(
-                                            spacing: 2,
-                                            children: [
-                                              SvgPicture.asset(
-                                                'assets/icons/sort.svg',
-                                                width: 16,
-                                                height: 16,
-                                                colorFilter: ColorFilter.mode(
-                                                  colors.contentPrimary,
-                                                  BlendMode.srcIn,
-                                                ),
-                                              ),
-                                              Text(
-                                                sortLabel(_sort),
-                                                style: type.labelSm.copyWith(
-                                                  color: colors.contentPrimary,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
                                         ),
                                       ),
                                     ],
@@ -709,11 +695,23 @@ class _HomePageState extends State<HomePage> {
                   onSelect: _openService,
                   onDismiss: _closeAdd,
                   pickImage: widget.pickImage,
+                  onFormBack: _closeForm,
+                  form: _addFormOpen
+                      ? SubscriptionFormSheet(
+                          service: _service!,
+                          imagePath: _imagePath,
+                          seed: widget.seed,
+                          onBack: _closeForm,
+                          onContinue: _onFormContinue,
+                          submitLabel: 'Continue',
+                        )
+                      : null,
                 ),
               if (_modalOpen)
                 AppSheet(
                   key: _sheetKey,
                   onDismiss: _onSheetDismiss,
+                  showHandle: _deleteIndex == null,
                   child: _sheetChild(subscriptions),
                 ),
               if (_toast != null)
@@ -729,6 +727,71 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SortButton extends StatefulWidget {
+  final GlobalKey sortKey;
+  final bool open;
+  final String label;
+  final VoidCallback onTap;
+
+  const _SortButton({
+    required this.sortKey,
+    required this.open,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<_SortButton> createState() => _SortButtonState();
+}
+
+class _SortButtonState extends State<_SortButton> {
+  var _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final type = context.typography;
+    final dimmed = widget.open || _pressed;
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: GestureDetector(
+        key: const Key('sort-button'),
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Opacity(
+          key: widget.sortKey,
+          opacity: dimmed ? 0.6 : 1,
+          child: Row(
+            spacing: 2,
+            children: [
+              SvgPicture.asset(
+                'assets/icons/sort.svg',
+                width: 16,
+                height: 16,
+                colorFilter: ColorFilter.mode(
+                  colors.contentPrimary,
+                  BlendMode.srcIn,
+                ),
+              ),
+              Text(
+                widget.label,
+                style: type.labelSm.copyWith(color: colors.contentPrimary),
+              ),
             ],
           ),
         ),

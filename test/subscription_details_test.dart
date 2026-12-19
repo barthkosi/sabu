@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabu/models/catalog.dart';
@@ -73,6 +74,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('price-field')), '19.99');
     await tester.tap(find.byKey(const Key('form-continue')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.byKey(const Key('price-field')), findsNothing);
     expect(find.text('Edits saved'), findsOneWidget);
     expect(find.text('\$19.99'), findsOneWidget);
@@ -89,6 +91,7 @@ void main() {
     await tester.longPress(find.byKey(const ValueKey('subscription-2')));
     await tester.pumpAndSettle();
     expect(find.text('Delete Netflix?'), findsOneWidget);
+    expect(find.byKey(const Key('sheet-handle')), findsNothing);
     expect(
       find.text(
         'This removes the subscription from your list. You can undo it right after.',
@@ -104,6 +107,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-confirm')));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('Subscription deleted'), findsOneWidget);
     expect(find.text('Subscriptions - 4'), findsOneWidget);
     expect(find.text('Netflix'), findsNothing);
@@ -122,6 +126,7 @@ void main() {
       app(const HomePage(initialToast: 'Edits saved'), store: seeded()),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('Edits saved'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
 
@@ -176,5 +181,106 @@ void main() {
         .dy;
     expect((settledTop - openTop).abs(), lessThan(80));
     expect(settledTop, lessThan(500));
+  });
+
+  testWidgets('buttons shrink and darken while pressed', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpAndSettle();
+
+    final fab = find.byKey(const Key('add-fab'));
+    final gesture = await tester.startGesture(tester.getCenter(fab));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    final pressed = tester.widget<AnimatedScale>(
+      find.descendant(of: fab, matching: find.byType(AnimatedScale)),
+    );
+    expect(pressed.scale, 0.8);
+    expect(
+      find.descendant(of: fab, matching: find.byType(DecoratedBox)),
+      findsWidgets,
+    );
+
+    await gesture.cancel();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 140));
+    final released = tester.widget<AnimatedScale>(
+      find.descendant(of: fab, matching: find.byType(AnimatedScale)),
+    );
+    expect(released.scale, 1);
+  });
+
+  testWidgets('due dates dim while the finger is down', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpAndSettle();
+
+    final sort = find.byKey(const Key('sort-button'));
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: sort, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      1,
+    );
+
+    final gesture = await tester.startGesture(tester.getCenter(sort));
+    await tester.pump();
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: sort, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      0.6,
+    );
+    expect(
+      find.descendant(of: sort, matching: find.byType(AnimatedScale)),
+      findsNothing,
+    );
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: sort, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      0.6,
+    );
+  });
+
+  testWidgets('holding a subscription card shrinks it', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpAndSettle();
+
+    final card = find.byKey(const ValueKey('subscription-2'));
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 140));
+    final held = tester.widget<AnimatedScale>(
+      find.descendant(of: card, matching: find.byType(AnimatedScale)),
+    );
+    expect(held.scale, 0.8);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Netflix?'), findsOneWidget);
+  });
+
+  testWidgets('undo toast enters from the top', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      app(const HomePage(initialToast: 'Edits saved'), store: seeded()),
+    );
+    final start = tester.getTopLeft(find.text('Edits saved')).dy;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+    final end = tester.getTopLeft(find.text('Edits saved')).dy;
+    expect(start, lessThan(end));
+    expect(end, greaterThan(84));
   });
 }
