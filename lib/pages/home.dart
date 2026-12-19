@@ -61,6 +61,7 @@ class _HomePageState extends State<HomePage> {
   late bool _addOpen;
   ServiceInfo? _service;
   String? _imagePath;
+  String? _customName;
   int? _viewIndex;
   int? _editingIndex;
   FormSeed _formSeed = const FormSeed();
@@ -282,13 +283,19 @@ class _HomePageState extends State<HomePage> {
       _addOpen = false;
       _service = null;
       _imagePath = null;
+      _customName = null;
     });
   }
 
-  void _openService(ServiceInfo service, {String? imagePath}) {
+  void _openService(
+    ServiceInfo service, {
+    String? imagePath,
+    String? customName,
+  }) {
     setState(() {
       _service = service;
       _imagePath = imagePath;
+      _customName = customName;
       _addOpen = true;
     });
   }
@@ -297,6 +304,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _service = null;
       _imagePath = null;
+      _customName = null;
       _addOpen = true;
     });
   }
@@ -307,6 +315,7 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _service = null;
         _imagePath = null;
+        _customName = null;
         _addOpen = false;
       });
       return;
@@ -701,6 +710,7 @@ class _HomePageState extends State<HomePage> {
                       ? SubscriptionFormSheet(
                           service: _service!,
                           imagePath: _imagePath,
+                          initialName: _customName,
                           seed: widget.seed,
                           onBack: _closeForm,
                           onContinue: _onFormContinue,

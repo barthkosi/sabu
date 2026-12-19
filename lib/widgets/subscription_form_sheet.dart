@@ -54,6 +54,7 @@ FormSeed seedFromSubscription(Subscription item) {
 class SubscriptionFormSheet extends StatefulWidget {
   final ServiceInfo service;
   final String? imagePath;
+  final String? initialName;
   final FormSeed seed;
   final VoidCallback onBack;
   final ValueChanged<Subscription> onContinue;
@@ -66,6 +67,7 @@ class SubscriptionFormSheet extends StatefulWidget {
     required this.onBack,
     required this.onContinue,
     this.imagePath,
+    this.initialName,
     this.seed = const FormSeed(),
     this.submitLabel = 'Continue',
     this.pickImage,
@@ -94,7 +96,15 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     super.initState();
     final seed = widget.seed;
     _price = TextEditingController(text: seed.price);
-    _name = TextEditingController(text: widget.service.name);
+    final initialName = widget.initialName?.trim();
+    _name = TextEditingController(
+      text:
+          widget.service.id == addCustom.id &&
+              initialName != null &&
+              initialName.isNotEmpty
+          ? initialName
+          : widget.service.name,
+    );
     _imagePath = widget.imagePath;
     _currency = seed.currency ?? defaultCurrency;
     _category = seed.category;
@@ -367,9 +377,22 @@ class _FormBody extends StatelessWidget {
                     color: colors.bgPrimary,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: imagePath == null
-                      ? Image.asset(service.heroIcon, fit: BoxFit.contain)
-                      : Image.file(File(imagePath!), fit: BoxFit.cover),
+                  child: imagePath != null
+                      ? Image.file(File(imagePath!), fit: BoxFit.cover)
+                      : service.id == addCustom.id
+                      ? Center(
+                          child: SvgPicture.asset(
+                            'assets/icons/plus.svg',
+                            key: const Key('custom-plus'),
+                            width: 32,
+                            height: 32,
+                            colorFilter: ColorFilter.mode(
+                              colors.contentPrimary,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                        )
+                      : Image.asset(service.heroIcon, fit: BoxFit.contain),
                 ),
               ),
               SizedBox(

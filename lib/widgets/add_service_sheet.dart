@@ -7,7 +7,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'sheet_chrome.dart';
 
-typedef ServiceChosen = void Function(ServiceInfo service, {String? imagePath});
+typedef ServiceChosen =
+    void Function(ServiceInfo service, {String? imagePath, String? customName});
 
 class AddServiceSheet extends StatefulWidget {
   final bool initialExpanded;
@@ -156,7 +157,11 @@ class AddServiceSheetState extends State<AddServiceSheet>
   }
 
   void _choose(ServiceInfo service) {
-    widget.onSelect(service);
+    final query = _search.text.trim();
+    widget.onSelect(
+      service,
+      customName: service.id == addCustom.id && query.isNotEmpty ? query : null,
+    );
   }
 
   @override
