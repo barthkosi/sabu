@@ -6,6 +6,7 @@ class ServiceInfo {
   final String rowIcon;
   final String heroIcon;
   final BoxFit rowFit;
+  final List<String> aliases;
 
   const ServiceInfo({
     required this.id,
@@ -13,7 +14,18 @@ class ServiceInfo {
     required this.rowIcon,
     required this.heroIcon,
     this.rowFit = BoxFit.contain,
+    this.aliases = const [],
   });
+
+  bool matchesQuery(String query) {
+    final needle = query.trim().toLowerCase();
+    if (needle.isEmpty) return true;
+    if (name.toLowerCase().contains(needle)) return true;
+    for (final alias in aliases) {
+      if (alias.toLowerCase().contains(needle)) return true;
+    }
+    return false;
+  }
 }
 
 const netflix = ServiceInfo(
@@ -28,6 +40,7 @@ const prime = ServiceInfo(
   name: 'Amazon Prime Video',
   rowIcon: 'assets/services/prime.png',
   heroIcon: 'assets/services/prime_popular.jpg',
+  aliases: ['Prime', 'Amazon Prime', 'Amazon'],
 );
 
 const figma = ServiceInfo(
@@ -42,6 +55,7 @@ const xService = ServiceInfo(
   name: 'X',
   rowIcon: 'assets/services/x_popular.jpg',
   heroIcon: 'assets/services/x_popular.jpg',
+  aliases: ['Twitter'],
 );
 
 const addCustom = ServiceInfo(
@@ -98,7 +112,9 @@ const popularServices = [netflix, prime, figma, xService];
 
 const allServices = [
   addCustom,
+  netflix,
   prime,
+  xService,
   chatgpt,
   chowdeck,
   claude,
@@ -108,11 +124,33 @@ const allServices = [
   nextflix,
 ];
 
-const currencyOptions = ['USD'];
+const currencyOptions = [
+  'USD',
+  'EUR',
+  'GBP',
+  'NGN',
+  'JPY',
+  'CAD',
+  'AUD',
+  'CNY',
+  'INR',
+  'CHF',
+];
 
-const categoryOptions = ['Entertainment'];
+const categoryOptions = [
+  'Entertainment',
+  'Music',
+  'Productivity',
+  'Utilities',
+  'Education',
+  'Health',
+  'Finance',
+  'News',
+  'Shopping',
+  'Other',
+];
 
-const cycleOptions = ['Monthly'];
+const cycleOptions = ['Weekly', 'Monthly', 'Quarterly', 'Yearly'];
 
 const defaultCurrency = 'USD';
 

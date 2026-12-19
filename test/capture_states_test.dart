@@ -132,6 +132,8 @@ void main() {
             price: '',
             startDate: DateTime(2026, 9, 24),
             freeTrial: true,
+            trialStart: DateTime(2026, 9, 24),
+            trialEnd: DateTime(2026, 10, 24),
             reminder: true,
           ),
         ),
@@ -154,5 +156,26 @@ void main() {
       frame(const HomePage(key: Key('home-one')), store: store),
     );
     await shoot(tester, 'home-one');
+
+    await tester.pumpWidget(
+      frame(const HomePage(key: Key('search-focus'), openAddSheet: true)),
+    );
+    await tester.tap(find.byKey(const Key('service-search')));
+    await tester.pumpAndSettle();
+    await shoot(tester, 'search-focused');
+
+    await tester.enterText(
+      find.byKey(const Key('service-search')),
+      'Amazon Prime',
+    );
+    await tester.pumpAndSettle();
+    await shoot(tester, 'search-prime');
+
+    await tester.pumpWidget(
+      frame(HomePage(key: const Key('dropdown'), openService: netflix)),
+    );
+    await tester.tap(find.byKey(const Key('category-field')));
+    await tester.pumpAndSettle();
+    await shoot(tester, 'dropdown-category');
   });
 }

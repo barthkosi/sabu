@@ -7,6 +7,7 @@ class Subscription {
   final String cycle;
   final DateTime? billingDate;
   final String iconAsset;
+  final String? iconFile;
   final BoxFit iconFit;
   final String? category;
   final bool freeTrial;
@@ -21,6 +22,7 @@ class Subscription {
     required this.cycle,
     required this.billingDate,
     required this.iconAsset,
+    this.iconFile,
     this.iconFit = BoxFit.contain,
     this.category,
     this.freeTrial = false,
@@ -55,4 +57,29 @@ String formatFieldDate(DateTime date) {
   return '$day-$month-${date.year}';
 }
 
-String formatMoney(double amount) => '\$${amount.toStringAsFixed(2)}';
+const currencySymbols = {
+  'USD': '\$',
+  'EUR': '€',
+  'GBP': '£',
+  'NGN': '₦',
+  'JPY': '¥',
+  'CAD': r'CA$',
+  'AUD': r'A$',
+  'CNY': '¥',
+  'INR': '₹',
+  'CHF': 'CHF ',
+};
+
+String formatMoney(double amount, [String currencyCode = 'USD']) {
+  final symbol = currencySymbols[currencyCode] ?? '$currencyCode ';
+  final digits = currencyCode == 'JPY' ? 0 : 2;
+  return '$symbol${amount.toStringAsFixed(digits)}';
+}
+
+String formatDue(List<Subscription> items) {
+  if (items.isEmpty) return formatMoney(0);
+  final code = items.first.currencyCode;
+  final total = items.fold<double>(0, (sum, item) => sum + item.price);
+  final shared = items.every((item) => item.currencyCode == code);
+  return formatMoney(total, shared ? code : 'USD');
+}
