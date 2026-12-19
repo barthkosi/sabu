@@ -144,6 +144,77 @@ class SubscriptionDetailsSheet extends StatelessWidget {
   }
 }
 
+class HistoryDetailsSheet extends StatelessWidget {
+  final HistoryEntry entry;
+  final String iconAsset;
+  final String? iconFile;
+  final bool showActions;
+  final VoidCallback onDismiss;
+  final VoidCallback onDelete;
+  final VoidCallback onEdit;
+
+  const HistoryDetailsSheet({
+    super.key,
+    required this.entry,
+    required this.iconAsset,
+    this.iconFile,
+    required this.showActions,
+    required this.onDismiss,
+    required this.onDelete,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final start = entry.startDate == null
+        ? ''
+        : formatListDate(entry.startDate!);
+    return AnchoredSheet(
+      onDismiss: onDismiss,
+      child: Column(
+        spacing: 20,
+        children: [
+          _ServiceHeading(
+            name: entry.name,
+            iconAsset: iconAsset,
+            iconFile: iconFile,
+          ),
+          Column(
+            children: [
+              _FactRow(
+                label: 'Price',
+                value: formatMoney(entry.price, entry.currencyCode),
+              ),
+              _FactRow(label: 'Category', value: entry.category ?? ''),
+              _FactRow(label: 'Frequency', value: entry.cycle),
+              _FactRow(label: 'Date', value: formatListDate(entry.date)),
+              _FactRow(label: 'Start Date', value: start),
+              _FactRow(label: 'Times Paid', value: '${entry.timesPaid}'),
+              _FactRow(
+                label: 'Total Spent',
+                value: formatMoney(entry.totalSpent, entry.currencyCode),
+              ),
+              _FactRow(
+                label: 'Free Trial?',
+                value: entry.freeTrial ? 'Yes' : 'No',
+              ),
+            ],
+          ),
+          if (showActions)
+            _SheetButtons(
+              leftKey: 'history-delete',
+              leftLabel: 'Delete',
+              onLeft: onDelete,
+              rightKey: 'history-edit',
+              rightLabel: 'Edit',
+              onRight: onEdit,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class ConfirmEditsSheet extends StatelessWidget {
   final Subscription before;
   final Subscription after;

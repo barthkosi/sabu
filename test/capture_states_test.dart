@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabu/models/catalog.dart';
 import 'package:sabu/models/subscription.dart';
+import 'package:sabu/pages/history_page.dart';
 import 'package:sabu/pages/home.dart';
 import 'package:sabu/pages/splash_page.dart';
 import 'package:sabu/state/subscription_scope.dart';
@@ -286,5 +287,80 @@ void main() {
       ),
     );
     await shoot(tester, 'delete');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('sort-home')),
+        store: SubscriptionStore()..replaceAll(designedSubscriptions()),
+      ),
+    );
+    await shoot(tester, 'sort-home');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('sort-menu'), sortMenuOpen: true),
+        store: SubscriptionStore()..replaceAll(designedSubscriptions()),
+      ),
+    );
+    await shoot(tester, 'sort-menu');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(
+          key: Key('sort-alpha'),
+          initialSort: SubscriptionSort.alphabetical,
+        ),
+        store: SubscriptionStore()..replaceAll(designedSubscriptions()),
+      ),
+    );
+    await shoot(tester, 'sort-alpha');
+
+    DateTime frozenNow() => DateTime(2026, 8, 19);
+
+    await tester.pumpWidget(
+      frame(
+        HomePage(key: const Key('history-home'), now: frozenNow),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-home');
+
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(key: const Key('history-list'), now: frozenNow),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-list');
+
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(
+          key: const Key('history-details'),
+          now: frozenNow,
+          openEntryId: 'history-netflix',
+        ),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-details');
+
+    final inactive = designedSubscriptions()
+      ..removeWhere((item) => item.id == 'netflix');
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(
+          key: const Key('history-details-inactive'),
+          now: frozenNow,
+          openEntryId: 'history-netflix',
+        ),
+        store: SubscriptionStore()
+          ..replaceAll(inactive, nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-details-inactive');
   });
 }
