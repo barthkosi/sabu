@@ -1,4 +1,5 @@
 import 'package:flutter/painting.dart';
+import 'subscription.dart';
 
 class ServiceInfo {
   final String id;
@@ -101,6 +102,21 @@ const icloud = ServiceInfo(
   heroIcon: 'assets/services/icloud.png',
 );
 
+const spotify = ServiceInfo(
+  id: 'spotify',
+  name: 'Spotify',
+  rowIcon: 'assets/services/spotify.png',
+  heroIcon: 'assets/services/spotify.png',
+);
+
+const youtube = ServiceInfo(
+  id: 'youtube',
+  name: 'YouTube Premium',
+  rowIcon: 'assets/services/youtube.png',
+  heroIcon: 'assets/services/youtube.png',
+  aliases: ['YouTube', 'Youtube'],
+);
+
 const nextflix = ServiceInfo(
   id: 'nextflix',
   name: 'Nextflix',
@@ -122,7 +138,78 @@ const allServices = [
   figma,
   icloud,
   nextflix,
+  spotify,
+  youtube,
 ];
+
+ServiceInfo serviceForSubscription(Subscription item) {
+  for (final service in allServices) {
+    if (service.id == 'add-custom' || service.id == 'nextflix') continue;
+    if (service.name == item.name) return service;
+  }
+  return ServiceInfo(
+    id: item.name,
+    name: item.name,
+    rowIcon: item.iconAsset,
+    heroIcon: item.iconAsset,
+    rowFit: item.iconFit,
+  );
+}
+
+List<Subscription> designedSubscriptions() {
+  return [
+    Subscription(
+      name: spotify.name,
+      price: 10.99,
+      currencyCode: defaultCurrency,
+      cycle: defaultCycle,
+      billingDate: DateTime(2026, 8, 24),
+      iconAsset: spotify.rowIcon,
+      category: 'Music',
+      timesPaid: 1,
+    ),
+    Subscription(
+      name: duolingo.name,
+      price: 9.99,
+      currencyCode: defaultCurrency,
+      cycle: defaultCycle,
+      billingDate: DateTime(2026, 8, 15),
+      iconAsset: duolingo.rowIcon,
+      category: 'Education',
+      timesPaid: 1,
+    ),
+    Subscription(
+      name: netflix.name,
+      price: 9.99,
+      currencyCode: defaultCurrency,
+      cycle: defaultCycle,
+      billingDate: DateTime(2026, 8, 15),
+      iconAsset: netflix.rowIcon,
+      category: 'Entertainment',
+      timesPaid: 6,
+    ),
+    Subscription(
+      name: chowdeck.name,
+      price: 2.48,
+      currencyCode: defaultCurrency,
+      cycle: defaultCycle,
+      billingDate: DateTime(2026, 8, 9),
+      iconAsset: chowdeck.rowIcon,
+      category: 'Shopping',
+      timesPaid: 1,
+    ),
+    Subscription(
+      name: youtube.name,
+      price: 199.99,
+      currencyCode: defaultCurrency,
+      cycle: 'Yearly',
+      billingDate: DateTime(2026, 8, 2),
+      iconAsset: youtube.rowIcon,
+      category: 'Entertainment',
+      timesPaid: 1,
+    ),
+  ];
+}
 
 const currencyOptions = [
   'USD',

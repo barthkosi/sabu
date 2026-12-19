@@ -36,6 +36,7 @@ void main() {
       child: SubscriptionScope(
         store: store ?? SubscriptionStore(),
         child: MaterialApp(
+          key: home.key,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           darkTheme: AppTheme.darkTheme,
@@ -177,5 +178,113 @@ void main() {
     await tester.tap(find.byKey(const Key('category-field')));
     await tester.pumpAndSettle();
     await shoot(tester, 'dropdown-category');
+    await tester.tapAt(const Offset(360, 200));
+    await tester.pumpAndSettle();
+
+    final five = SubscriptionStore()..replaceAll(designedSubscriptions());
+    await tester.pumpWidget(
+      frame(const HomePage(key: Key('home-five')), store: five),
+    );
+    await shoot(tester, 'home-five');
+
+    final detailItems = designedSubscriptions();
+    detailItems[2] = Subscription(
+      name: netflix.name,
+      price: 9.99,
+      currencyCode: 'USD',
+      cycle: 'Monthly',
+      billingDate: DateTime(2026, 3, 15),
+      iconAsset: netflix.rowIcon,
+      category: 'Entertainment',
+      timesPaid: 6,
+    );
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('details'), viewIndex: 2),
+        store: SubscriptionStore()..replaceAll(detailItems),
+      ),
+    );
+    await shoot(tester, 'details');
+
+    final editItems = designedSubscriptions();
+    editItems[2] = Subscription(
+      name: netflix.name,
+      price: 9.99,
+      currencyCode: 'USD',
+      cycle: 'Monthly',
+      billingDate: DateTime(2026, 9, 15),
+      iconAsset: netflix.rowIcon,
+      category: 'Entertainment',
+      timesPaid: 6,
+    );
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('edit'), viewIndex: 2, editOpen: true),
+        store: SubscriptionStore()..replaceAll(editItems),
+      ),
+    );
+    await shoot(tester, 'edit');
+
+    final confirmItems = designedSubscriptions();
+    await tester.pumpWidget(
+      frame(
+        HomePage(
+          key: const Key('confirm'),
+          viewIndex: 2,
+          confirmOpen: true,
+          confirmDraft: Subscription(
+            name: netflix.name,
+            price: 19.99,
+            currencyCode: 'USD',
+            cycle: 'Monthly',
+            billingDate: confirmItems[2].billingDate,
+            iconAsset: netflix.rowIcon,
+            category: 'Entertainment',
+            timesPaid: 6,
+          ),
+        ),
+        store: SubscriptionStore()..replaceAll(confirmItems),
+      ),
+    );
+    await shoot(tester, 'confirm');
+
+    final savedItems = designedSubscriptions();
+    savedItems[2] = Subscription(
+      name: netflix.name,
+      price: 19.99,
+      currencyCode: 'USD',
+      cycle: 'Monthly',
+      billingDate: DateTime(2026, 8, 15),
+      iconAsset: netflix.rowIcon,
+      category: 'Entertainment',
+      timesPaid: 6,
+    );
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('edits-saved'), initialToast: 'Edits saved'),
+        store: SubscriptionStore()..replaceAll(savedItems),
+      ),
+    );
+    await shoot(tester, 'edits-saved');
+
+    final deletedItems = designedSubscriptions()..removeAt(2);
+    await tester.pumpWidget(
+      frame(
+        const HomePage(
+          key: Key('deleted'),
+          initialToast: 'Subscription deleted',
+        ),
+        store: SubscriptionStore()..replaceAll(deletedItems),
+      ),
+    );
+    await shoot(tester, 'deleted');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('delete'), deleteIndex: 2),
+        store: SubscriptionStore()..replaceAll(designedSubscriptions()),
+      ),
+    );
+    await shoot(tester, 'delete');
   });
 }
