@@ -159,54 +159,95 @@ ServiceInfo serviceForSubscription(Subscription item) {
 List<Subscription> designedSubscriptions() {
   return [
     Subscription(
+      id: 'spotify',
       name: spotify.name,
       price: 10.99,
       currencyCode: defaultCurrency,
       cycle: defaultCycle,
       billingDate: DateTime(2026, 8, 24),
+      startDate: DateTime(2026, 8, 19),
       iconAsset: spotify.rowIcon,
       category: 'Music',
       timesPaid: 1,
     ),
     Subscription(
+      id: 'duolingo',
       name: duolingo.name,
       price: 9.99,
       currencyCode: defaultCurrency,
       cycle: defaultCycle,
       billingDate: DateTime(2026, 8, 15),
+      startDate: DateTime(2026, 8, 15),
       iconAsset: duolingo.rowIcon,
       category: 'Education',
       timesPaid: 1,
     ),
     Subscription(
+      id: 'netflix',
       name: netflix.name,
       price: 9.99,
       currencyCode: defaultCurrency,
       cycle: defaultCycle,
       billingDate: DateTime(2026, 8, 15),
+      startDate: DateTime(2026, 3, 15),
       iconAsset: netflix.rowIcon,
       category: 'Entertainment',
       timesPaid: 6,
     ),
     Subscription(
+      id: 'chowdeck',
       name: chowdeck.name,
       price: 2.48,
       currencyCode: defaultCurrency,
       cycle: defaultCycle,
       billingDate: DateTime(2026, 8, 9),
+      startDate: DateTime(2026, 8, 9),
       iconAsset: chowdeck.rowIcon,
       category: 'Shopping',
       timesPaid: 1,
     ),
     Subscription(
+      id: 'youtube',
       name: youtube.name,
       price: 199.99,
       currencyCode: defaultCurrency,
       cycle: 'Yearly',
       billingDate: DateTime(2026, 8, 2),
+      startDate: DateTime(2026, 8, 2),
       iconAsset: youtube.rowIcon,
       category: 'Entertainment',
       timesPaid: 1,
+    ),
+  ];
+}
+
+List<HistoryEntry> designedHistory() {
+  final items = designedSubscriptions();
+  return [
+    HistoryEntry.fromSubscription(
+      items[0],
+      id: 'history-spotify',
+      date: DateTime(2026, 8, 19),
+    ),
+    HistoryEntry.fromSubscription(
+      items[2],
+      id: 'history-netflix',
+      date: DateTime(2026, 8, 15),
+    ),
+    HistoryEntry.fromSubscription(
+      items[1],
+      id: 'history-duolingo',
+      date: DateTime(2026, 8, 15),
+    ),
+    HistoryEntry.fromSubscription(
+      items[3],
+      id: 'history-chowdeck',
+      date: DateTime(2026, 8, 9),
+    ),
+    HistoryEntry.fromSubscription(
+      items[4],
+      id: 'history-youtube',
+      date: DateTime(2026, 8, 2),
     ),
   ];
 }

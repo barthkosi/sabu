@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -24,6 +25,151 @@ class SheetHandle extends StatelessWidget {
           color: sheetHandleColor,
           borderRadius: BorderRadius.circular(12),
         ),
+      ),
+    );
+  }
+}
+
+class AppSheet extends StatefulWidget {
+  final VoidCallback onDismiss;
+  final Widget child;
+  final bool showHandle;
+
+  const AppSheet({
+    super.key,
+    required this.onDismiss,
+    required this.child,
+    this.showHandle = true,
+  });
+
+  @override
+  State<AppSheet> createState() => AppSheetState();
+}
+
+class AppSheetState extends State<AppSheet>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  double _drag = 0;
+  var _closing = false;
+  VoidCallback? _afterClose;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void close([VoidCallback? afterClose]) {
+    if (_closing) return;
+    _closing = true;
+    _afterClose = afterClose ?? widget.onDismiss;
+    _controller.reverse().whenComplete(() {
+      if (!mounted) return;
+      _afterClose?.call();
+    });
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (_closing) return;
+    setState(() {
+      _drag = (_drag + details.delta.dy).clamp(0, 1000);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_closing) return;
+    final flung = details.velocity.pixelsPerSecond.dy > 700;
+    if (_drag > 96 || flung) {
+      widget.onDismiss();
+      return;
+    }
+    setState(() => _drag = 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final handle = GestureDetector(
+      key: const Key('sheet-handle'),
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: _onDragUpdate,
+      onVerticalDragEnd: _onDragEnd,
+      child: const SizedBox(
+        height: 28,
+        width: double.infinity,
+        child: Padding(padding: EdgeInsets.only(top: 8), child: SheetHandle()),
+      ),
+    );
+    final colors = context.colors;
+    final media = MediaQuery.of(context);
+    final bottom = math.max(
+      media.viewPadding.bottom + 2,
+      media.viewInsets.bottom,
+    );
+    final maxHeight = media.size.height - media.viewPadding.top - 20 - bottom;
+    return Positioned.fill(
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: widget.onDismiss,
+              behavior: HitTestBehavior.opaque,
+              child: const SizedBox.expand(),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: bottom,
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final t = Curves.easeOutCubic.transform(_controller.value);
+                final travel = MediaQuery.sizeOf(context).height;
+                return Transform.translate(
+                  offset: Offset(0, (1 - t) * travel + _drag),
+                  child: child,
+                );
+              },
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: Material(
+                  color: colors.bgSecondary,
+                  borderRadius: BorderRadius.circular(32),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      CustomScrollView(
+                        shrinkWrap: true,
+                        slivers: [
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              12,
+                              widget.showHandle ? 28 : 20,
+                              12,
+                              12,
+                            ),
+                            sliver: SliverToBoxAdapter(child: widget.child),
+                          ),
+                        ],
+                      ),
+                      if (widget.showHandle)
+                        Positioned(top: 0, left: 0, right: 0, child: handle),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -116,7 +262,7 @@ class FieldShell extends StatelessWidget {
   }
 }
 
-class ServiceRow extends StatelessWidget {
+class ServiceRow extends StatefulWidget {
   final String name;
   final String iconAsset;
   final String? iconFile;
@@ -141,75 +287,123 @@ class ServiceRow extends StatelessWidget {
   });
 
   @override
+  State<ServiceRow> createState() => _ServiceRowState();
+}
+
+class _ServiceRowState extends State<ServiceRow> {
+  var _held = false;
+
+  void _setHeld(bool value) {
+    if ((widget.onTap == null && widget.onLongPress == null) ||
+        _held == value) {
+      return;
+    }
+    setState(() => _held = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final type = context.typography;
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: colors.bgSecondary,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Row(
-                spacing: 8,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: colors.bgPrimary,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: iconFile == null
-                        ? Image.asset(iconAsset, fit: iconFit)
-                        : Image.file(File(iconFile!), fit: BoxFit.cover),
-                  ),
-                  Expanded(
-                    child: Column(
-                      spacing: 4,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.labelMd.copyWith(
-                            color: colors.contentPrimary,
-                          ),
-                        ),
-                        if (date != null) Text(date!, style: type.labelSm),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (price != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Column(
-                  spacing: 4,
-                  crossAxisAlignment: CrossAxisAlignment.end,
+    return Listener(
+      onPointerDown: (_) => _setHeld(true),
+      onPointerUp: (_) => _setHeld(false),
+      onPointerCancel: (_) => _setHeld(false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: AnimatedScale(
+          scale: _held ? 0.92 : 1,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          child: Stack(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colors.bgSecondary,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  spacing: 8,
                   children: [
-                    Text(
-                      price!,
-                      style: type.labelMd.copyWith(
-                        color: colors.contentPrimary,
+                    Expanded(
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: colors.bgPrimary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: widget.iconFile == null
+                                ? Image.asset(
+                                    widget.iconAsset,
+                                    fit: widget.iconFit,
+                                  )
+                                : Image.file(
+                                    File(widget.iconFile!),
+                                    fit: BoxFit.cover,
+                                  ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              spacing: 4,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.labelMd.copyWith(
+                                    color: colors.contentPrimary,
+                                  ),
+                                ),
+                                if (widget.date != null)
+                                  Text(widget.date!, style: type.labelSm),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    if (cycle != null) Text(cycle!, style: type.labelSm),
+                    if (widget.price != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Column(
+                          spacing: 4,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              widget.price!,
+                              style: type.labelMd.copyWith(
+                                color: colors.contentPrimary,
+                              ),
+                            ),
+                            if (widget.cycle != null)
+                              Text(widget.cycle!, style: type.labelSm),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
-          ],
+              if (_held)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.bgPrimary.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

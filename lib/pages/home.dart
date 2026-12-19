@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../models/catalog.dart';
 import '../models/subscription.dart';
+import '../pages/history_page.dart';
 import '../services/gallery_image.dart';
 import '../state/subscription_scope.dart';
 import '../theme/app_colors.dart';
@@ -12,6 +15,7 @@ import '../widgets/add_service_sheet.dart';
 import '../widgets/app_button.dart';
 import '../widgets/icon_button_base.dart';
 import '../widgets/sheet_chrome.dart';
+import '../widgets/sort_menu.dart';
 import '../widgets/subscription_detail_sheets.dart';
 import '../widgets/subscription_form_sheet.dart';
 
@@ -27,6 +31,9 @@ class HomePage extends StatefulWidget {
   final Subscription? confirmDraft;
   final int? deleteIndex;
   final String? initialToast;
+  final bool sortMenuOpen;
+  final SubscriptionSort initialSort;
+  final DateTime Function() now;
 
   const HomePage({
     super.key,
@@ -41,6 +48,9 @@ class HomePage extends StatefulWidget {
     this.confirmDraft,
     this.deleteIndex,
     this.initialToast,
+    this.sortMenuOpen = false,
+    this.initialSort = SubscriptionSort.dueDate,
+    this.now = DateTime.now,
   });
 
   @override
@@ -51,6 +61,7 @@ class _HomePageState extends State<HomePage> {
   late bool _addOpen;
   ServiceInfo? _service;
   String? _imagePath;
+  String? _customName;
   int? _viewIndex;
   int? _editingIndex;
   FormSeed _formSeed = const FormSeed();
@@ -59,14 +70,112 @@ class _HomePageState extends State<HomePage> {
   int? _deleteIndex;
   String? _toast;
   List<Subscription>? _undo;
+  List<HistoryEntry>? _undoHistory;
   var _opened = false;
+  late bool _sortMenuOpen;
+  late SubscriptionSort _sort;
+  final _sortKey = GlobalKey();
+  final _sheetKey = GlobalKey<AppSheetState>();
+  final _addKey = GlobalKey<AddServiceSheetState>();
+  Timer? _toastTimer;
 
-  bool get _sheetOpen =>
-      _addOpen ||
-      _service != null ||
+  bool get _addFormOpen =>
+      _addOpen && _service != null && _editingIndex == null;
+
+  bool get _modalOpen =>
+      (_service != null && !_addFormOpen) ||
       _viewIndex != null ||
       _confirming ||
       _deleteIndex != null;
+
+  bool get _sheetOpen => _addOpen || _modalOpen;
+
+  void _closeSheet(VoidCallback afterClose) {
+    final sheet = _sheetKey.currentState;
+    if (sheet == null) {
+      afterClose();
+      return;
+    }
+    sheet.close(afterClose);
+  }
+
+  void _dismissAdd() {
+    final add = _addKey.currentState;
+    if (add == null) {
+      _closeAdd();
+      return;
+    }
+    add.dismiss();
+  }
+
+  void _onSheetDismiss() {
+    if (_confirming) {
+      _backToEdit();
+      return;
+    }
+    if (_deleteIndex != null) {
+      _closeSheet(() => setState(() => _deleteIndex = null));
+      return;
+    }
+    if (_service != null && _editingIndex != null) {
+      _backFromEdit();
+      return;
+    }
+    if (_service != null) {
+      _closeSheet(_closeForm);
+      return;
+    }
+    if (_viewIndex != null) {
+      _closeSheet(() => setState(() => _viewIndex = null));
+    }
+  }
+
+  Widget _sheetChild(List<Subscription> subscriptions) {
+    if (_confirming &&
+        _draft != null &&
+        _editingIndex != null &&
+        _editingIndex! < subscriptions.length) {
+      return ConfirmEditsSheet(
+        before: subscriptions[_editingIndex!],
+        after: _draft!,
+        iconAsset: serviceForSubscription(_draft!).heroIcon,
+        iconFile: _draft!.iconFile,
+        onBack: _backToEdit,
+        onContinue: _applyEdit,
+      );
+    }
+    if (_deleteIndex != null && _deleteIndex! < subscriptions.length) {
+      return DeleteSubscriptionSheet(
+        name: subscriptions[_deleteIndex!].name,
+        onCancel: () => _closeSheet(() => setState(() => _deleteIndex = null)),
+        onDelete: _applyDelete,
+      );
+    }
+    if (_service != null) {
+      return SubscriptionFormSheet(
+        service: _service!,
+        imagePath: _imagePath,
+        seed: _editingIndex != null ? _formSeed : widget.seed,
+        onBack: _editingIndex != null
+            ? _backFromEdit
+            : () => _closeSheet(_closeForm),
+        onContinue: _onFormContinue,
+        submitLabel: _editingIndex != null ? 'Save' : 'Continue',
+        pickImage: widget.pickImage,
+      );
+    }
+    final index = _viewIndex;
+    if (index == null || index >= subscriptions.length) {
+      return const SizedBox.shrink();
+    }
+    return SubscriptionDetailsSheet(
+      subscription: subscriptions[index],
+      iconAsset: serviceForSubscription(subscriptions[index]).heroIcon,
+      iconFile: subscriptions[index].iconFile,
+      onBack: () => _closeSheet(() => setState(() => _viewIndex = null)),
+      onContinue: () => _openEdit(index),
+    );
+  }
 
   @override
   void initState() {
@@ -75,6 +184,9 @@ class _HomePageState extends State<HomePage> {
     _addOpen = widget.openAddSheet && widget.openService == null;
     _deleteIndex = widget.deleteIndex;
     _toast = widget.initialToast;
+    _sortMenuOpen = widget.sortMenuOpen;
+    _sort = widget.initialSort;
+    if (_toast != null) _armToast();
     _viewIndex =
         widget.editOpen || widget.confirmOpen || widget.deleteIndex != null
         ? null
@@ -167,14 +279,24 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _closeAdd() {
-    setState(() => _addOpen = false);
+    setState(() {
+      _addOpen = false;
+      _service = null;
+      _imagePath = null;
+      _customName = null;
+    });
   }
 
-  void _openService(ServiceInfo service, {String? imagePath}) {
+  void _openService(
+    ServiceInfo service, {
+    String? imagePath,
+    String? customName,
+  }) {
     setState(() {
       _service = service;
       _imagePath = imagePath;
-      _addOpen = false;
+      _customName = customName;
+      _addOpen = true;
     });
   }
 
@@ -182,6 +304,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _service = null;
       _imagePath = null;
+      _customName = null;
       _addOpen = true;
     });
   }
@@ -192,20 +315,23 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _service = null;
         _imagePath = null;
+        _customName = null;
         _addOpen = false;
       });
       return;
     }
     final current = SubscriptionScope.of(context).items[_editingIndex!];
-    if (editsBetween(current, subscription).isEmpty) {
+    final drafted = subscription.copyWith(
+      id: current.id,
+      startDate: current.startDate,
+      timesPaid: current.timesPaid,
+    );
+    if (editsBetween(current, drafted).isEmpty) {
       _backFromEdit();
       return;
     }
-    setState(() {
-      _draft = subscription;
-      _confirming = true;
-      _service = null;
-    });
+    _draft = drafted;
+    _applyEdit();
   }
 
   void _backToEdit() {
@@ -228,6 +354,7 @@ class _HomePageState extends State<HomePage> {
     if (index == null || draft == null) return;
     final store = SubscriptionScope.of(context);
     final previous = List<Subscription>.of(store.items);
+    final previousHistory = List<HistoryEntry>.of(store.history);
     final next = List<Subscription>.of(store.items);
     next[index] = draft;
     store.replaceAll(next);
@@ -239,7 +366,9 @@ class _HomePageState extends State<HomePage> {
       _draft = null;
       _toast = 'Edits saved';
       _undo = previous;
+      _undoHistory = previousHistory;
     });
+    _armToast();
   }
 
   void _applyDelete() {
@@ -247,6 +376,7 @@ class _HomePageState extends State<HomePage> {
     if (index == null) return;
     final store = SubscriptionScope.of(context);
     final previous = List<Subscription>.of(store.items);
+    final previousHistory = List<HistoryEntry>.of(store.history);
     final next = List<Subscription>.of(store.items)..removeAt(index);
     store.replaceAll(next);
     setState(() {
@@ -258,18 +388,42 @@ class _HomePageState extends State<HomePage> {
       _draft = null;
       _toast = 'Subscription deleted';
       _undo = previous;
+      _undoHistory = previousHistory;
+    });
+    _armToast();
+  }
+
+  void _armToast() {
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      setState(() {
+        _toast = null;
+        _undo = null;
+        _undoHistory = null;
+      });
     });
   }
 
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
+  }
+
   void _undoLast() {
+    _toastTimer?.cancel();
     final previous = _undo;
     if (previous == null) {
       setState(() => _toast = null);
       return;
     }
-    SubscriptionScope.of(context).replaceAll(previous);
+    SubscriptionScope.of(
+      context,
+    ).replaceAll(previous, nextHistory: _undoHistory);
     setState(() {
       _undo = null;
+      _undoHistory = null;
       _toast = null;
       _viewIndex = null;
       _editingIndex = null;
@@ -286,26 +440,31 @@ class _HomePageState extends State<HomePage> {
     final type = context.typography;
     final store = SubscriptionScope.of(context);
     final subscriptions = store.items;
+    final visible = sortedIndexes(subscriptions, _sort);
     final countLabel = subscriptions.isEmpty
         ? 'Subscriptions'
         : 'Subscriptions - ${subscriptions.length}';
 
     return PopScope(
-      canPop: !_sheetOpen,
+      canPop: !_sheetOpen && !_sortMenuOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_confirming) {
           _backToEdit();
         } else if (_deleteIndex != null) {
-          setState(() => _deleteIndex = null);
+          _closeSheet(() => setState(() => _deleteIndex = null));
         } else if (_service != null && _editingIndex != null) {
           _backFromEdit();
-        } else if (_service != null) {
+        } else if (_addFormOpen) {
           _closeForm();
+        } else if (_service != null) {
+          _closeSheet(_closeForm);
         } else if (_viewIndex != null) {
-          setState(() => _viewIndex = null);
+          _closeSheet(() => setState(() => _viewIndex = null));
+        } else if (_sortMenuOpen) {
+          setState(() => _sortMenuOpen = false);
         } else {
-          setState(() => _addOpen = false);
+          _dismissAdd();
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -325,7 +484,7 @@ class _HomePageState extends State<HomePage> {
                       child: SafeArea(
                         bottom: false,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                           child: Row(
                             spacing: 8,
                             children: [
@@ -346,7 +505,15 @@ class _HomePageState extends State<HomePage> {
                                   mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
                                     IconButtonBase(
-                                      onTap: () {},
+                                      key: const Key('history-button'),
+                                      onTap: () {
+                                        Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
+                                                HistoryPage(now: widget.now),
+                                          ),
+                                        );
+                                      },
                                       svgAsset: 'assets/icons/history.svg',
                                       backgroundColor: colors.bgSecondary,
                                       iconColor: colors.contentPrimary,
@@ -439,25 +606,13 @@ class _HomePageState extends State<HomePage> {
                                           ),
                                         ),
                                       ),
-                                      Row(
-                                        spacing: 2,
-                                        children: [
-                                          SvgPicture.asset(
-                                            'assets/icons/sort.svg',
-                                            width: 16,
-                                            height: 16,
-                                            colorFilter: ColorFilter.mode(
-                                              colors.contentPrimary,
-                                              BlendMode.srcIn,
-                                            ),
-                                          ),
-                                          Text(
-                                            'Sort',
-                                            style: type.labelSm.copyWith(
-                                              color: colors.contentPrimary,
-                                            ),
-                                          ),
-                                        ],
+                                      _SortButton(
+                                        sortKey: _sortKey,
+                                        open: _sortMenuOpen,
+                                        label: sortLabel(_sort),
+                                        onTap: () => setState(
+                                          () => _sortMenuOpen = !_sortMenuOpen,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -481,11 +636,7 @@ class _HomePageState extends State<HomePage> {
                                   Column(
                                     spacing: 8,
                                     children: [
-                                      for (
-                                        var index = 0;
-                                        index < subscriptions.length;
-                                        index++
-                                      )
+                                      for (final index in visible)
                                         ServiceRow(
                                           key: ValueKey('subscription-$index'),
                                           name: subscriptions[index].name,
@@ -529,52 +680,55 @@ class _HomePageState extends State<HomePage> {
                   bottom: 0,
                   child: _AddButton(onTap: _openAdd),
                 ),
+              if (_sortMenuOpen)
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _sortMenuOpen = false),
+                    behavior: HitTestBehavior.opaque,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              if (_sortMenuOpen)
+                _SortMenuAnchor(
+                  sortKey: _sortKey,
+                  onSelect: (sort) {
+                    setState(() {
+                      _sort = sort;
+                      _sortMenuOpen = false;
+                    });
+                  },
+                ),
               if (_addOpen)
                 AddServiceSheet(
+                  key: _addKey,
                   initialExpanded: widget.expandAddSheet,
                   onSelect: _openService,
                   onDismiss: _closeAdd,
                   pickImage: widget.pickImage,
+                  onFormBack: _closeForm,
+                  form: _addFormOpen
+                      ? SubscriptionFormSheet(
+                          service: _service!,
+                          imagePath: _imagePath,
+                          initialName: _customName,
+                          seed: widget.seed,
+                          onBack: _closeForm,
+                          onContinue: _onFormContinue,
+                          submitLabel: 'Continue',
+                          pickImage: widget.pickImage,
+                        )
+                      : null,
                 ),
-              if (_service != null)
-                SubscriptionFormSheet(
-                  service: _service!,
-                  imagePath: _imagePath,
-                  seed: _editingIndex != null ? _formSeed : widget.seed,
-                  onBack: _editingIndex != null ? _backFromEdit : _closeForm,
-                  onContinue: _onFormContinue,
-                ),
-              if (_viewIndex != null && _viewIndex! < subscriptions.length)
-                SubscriptionDetailsSheet(
-                  subscription: subscriptions[_viewIndex!],
-                  iconAsset: serviceForSubscription(
-                    subscriptions[_viewIndex!],
-                  ).heroIcon,
-                  iconFile: subscriptions[_viewIndex!].iconFile,
-                  onBack: () => setState(() => _viewIndex = null),
-                  onContinue: () => _openEdit(_viewIndex!),
-                ),
-              if (_confirming &&
-                  _draft != null &&
-                  _editingIndex != null &&
-                  _editingIndex! < subscriptions.length)
-                ConfirmEditsSheet(
-                  before: subscriptions[_editingIndex!],
-                  after: _draft!,
-                  iconAsset: serviceForSubscription(_draft!).heroIcon,
-                  iconFile: _draft!.iconFile,
-                  onBack: _backToEdit,
-                  onContinue: _applyEdit,
-                ),
-              if (_deleteIndex != null && _deleteIndex! < subscriptions.length)
-                DeleteSubscriptionSheet(
-                  name: subscriptions[_deleteIndex!].name,
-                  onCancel: () => setState(() => _deleteIndex = null),
-                  onDelete: _applyDelete,
+              if (_modalOpen)
+                AppSheet(
+                  key: _sheetKey,
+                  onDismiss: _onSheetDismiss,
+                  showHandle: _deleteIndex == null,
+                  child: _sheetChild(subscriptions),
                 ),
               if (_toast != null)
                 Positioned(
-                  top: 76,
+                  top: 84,
                   left: 0,
                   right: 0,
                   child: Center(
@@ -589,6 +743,106 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SortButton extends StatefulWidget {
+  final GlobalKey sortKey;
+  final bool open;
+  final String label;
+  final VoidCallback onTap;
+
+  const _SortButton({
+    required this.sortKey,
+    required this.open,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  State<_SortButton> createState() => _SortButtonState();
+}
+
+class _SortButtonState extends State<_SortButton> {
+  var _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final type = context.typography;
+    final dimmed = widget.open || _pressed;
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: GestureDetector(
+        key: const Key('sort-button'),
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Opacity(
+          key: widget.sortKey,
+          opacity: dimmed ? 0.6 : 1,
+          child: Row(
+            spacing: 2,
+            children: [
+              SvgPicture.asset(
+                'assets/icons/sort.svg',
+                width: 16,
+                height: 16,
+                colorFilter: ColorFilter.mode(
+                  colors.contentPrimary,
+                  BlendMode.srcIn,
+                ),
+              ),
+              Text(
+                widget.label,
+                style: type.labelSm.copyWith(color: colors.contentPrimary),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SortMenuAnchor extends StatefulWidget {
+  final GlobalKey sortKey;
+  final ValueChanged<SubscriptionSort> onSelect;
+
+  const _SortMenuAnchor({required this.sortKey, required this.onSelect});
+
+  @override
+  State<_SortMenuAnchor> createState() => _SortMenuAnchorState();
+}
+
+class _SortMenuAnchorState extends State<_SortMenuAnchor> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final box = widget.sortKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      return const SizedBox.shrink();
+    }
+    final origin = box.localToGlobal(Offset.zero);
+    final width = MediaQuery.sizeOf(context).width;
+    return Positioned(
+      top: origin.dy + box.size.height + 4,
+      right: width - origin.dx - box.size.width - 4,
+      child: SortMenu(onSelect: widget.onSelect),
     );
   }
 }

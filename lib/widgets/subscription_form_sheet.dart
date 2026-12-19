@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,9 +54,12 @@ FormSeed seedFromSubscription(Subscription item) {
 class SubscriptionFormSheet extends StatefulWidget {
   final ServiceInfo service;
   final String? imagePath;
+  final String? initialName;
   final FormSeed seed;
   final VoidCallback onBack;
   final ValueChanged<Subscription> onContinue;
+  final String submitLabel;
+  final Future<String?> Function()? pickImage;
 
   const SubscriptionFormSheet({
     super.key,
@@ -65,7 +67,10 @@ class SubscriptionFormSheet extends StatefulWidget {
     required this.onBack,
     required this.onContinue,
     this.imagePath,
+    this.initialName,
     this.seed = const FormSeed(),
+    this.submitLabel = 'Continue',
+    this.pickImage,
   });
 
   @override
@@ -74,6 +79,9 @@ class SubscriptionFormSheet extends StatefulWidget {
 
 class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   late final TextEditingController _price;
+  late final TextEditingController _name;
+  late String? _imagePath;
+  var _editingName = false;
   late String _currency;
   late String? _category;
   late String _cycle;
@@ -88,6 +96,16 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     super.initState();
     final seed = widget.seed;
     _price = TextEditingController(text: seed.price);
+    final initialName = widget.initialName?.trim();
+    _name = TextEditingController(
+      text:
+          widget.service.id == addCustom.id &&
+              initialName != null &&
+              initialName.isNotEmpty
+          ? initialName
+          : widget.service.name,
+    );
+    _imagePath = widget.imagePath;
     _currency = seed.currency ?? defaultCurrency;
     _category = seed.category;
     _cycle = seed.cycle ?? defaultCycle;
@@ -101,7 +119,18 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   @override
   void dispose() {
     _price.dispose();
+    _name.dispose();
     super.dispose();
+  }
+
+  bool get _custom => widget.service.id == addCustom.id;
+
+  Future<void> _pickCustomImage() async {
+    final pick = widget.pickImage;
+    if (pick == null) return;
+    final path = await pick();
+    if (!mounted || path == null) return;
+    setState(() => _imagePath = path);
   }
 
   Future<String?> _pick(
@@ -155,15 +184,19 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
   void _submit() {
     final price = double.tryParse(_price.text.trim()) ?? 0;
+    final customName = _name.text.trim();
     widget.onContinue(
       Subscription(
-        name: widget.service.name,
+        name: _custom && customName.isNotEmpty
+            ? customName
+            : widget.service.name,
         price: price,
         currencyCode: _currency,
         cycle: _cycle,
         billingDate: _startDate,
+        startDate: _startDate,
         iconAsset: widget.service.rowIcon,
-        iconFile: widget.imagePath,
+        iconFile: _imagePath,
         iconFit: widget.service.rowFit,
         category: _category,
         freeTrial: _freeTrial,
@@ -179,138 +212,76 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final type = context.typography;
-    final media = MediaQuery.of(context);
-    final bottom = math.max(
-      media.viewPadding.bottom + 2,
-      media.viewInsets.bottom,
-    );
-    final maxHeight = media.size.height - media.viewPadding.top - 20 - bottom;
 
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: widget.onBack,
-              behavior: HitTestBehavior.opaque,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: bottom,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: Material(
-                color: colors.bgSecondary,
-                borderRadius: BorderRadius.circular(32),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    CustomScrollView(
-                      shrinkWrap: true,
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-                          sliver: SliverToBoxAdapter(
-                            child: _FormBody(
-                              service: widget.service,
-                              imagePath: widget.imagePath,
-                              price: _price,
-                              currency: _currency,
-                              category: _category,
-                              cycle: _cycle,
-                              startDate: _startDate,
-                              freeTrial: _freeTrial,
-                              trialStart: _trialStart,
-                              trialEnd: _trialEnd,
-                              reminder: _reminder,
-                              onCurrency: (fieldContext) async {
-                                final value = await _pick(
-                                  fieldContext,
-                                  currencyOptions,
-                                  _currency,
-                                );
-                                if (value != null) {
-                                  setState(() => _currency = value);
-                                }
-                              },
-                              onCategory: (fieldContext) async {
-                                final value = await _pick(
-                                  fieldContext,
-                                  categoryOptions,
-                                  _category,
-                                );
-                                if (value != null) {
-                                  setState(() => _category = value);
-                                }
-                              },
-                              onCycle: (fieldContext) async {
-                                final value = await _pick(
-                                  fieldContext,
-                                  cycleOptions,
-                                  _cycle,
-                                );
-                                if (value != null) {
-                                  setState(() => _cycle = value);
-                                }
-                              },
-                              onStartDate: () async {
-                                final value = await _pickDate(_startDate);
-                                if (value != null) {
-                                  setState(() => _startDate = value);
-                                }
-                              },
-                              onTrialChanged: (value) {
-                                setState(() => _freeTrial = value);
-                              },
-                              onTrialStart: () async {
-                                final value = await _pickDate(_trialStart);
-                                if (value != null) {
-                                  setState(() => _trialStart = value);
-                                }
-                              },
-                              onTrialEnd: () async {
-                                final value = await _pickDate(_trialEnd);
-                                if (value != null) {
-                                  setState(() => _trialEnd = value);
-                                }
-                              },
-                              onAddReminder: () {
-                                setState(() => _reminder = true);
-                              },
-                              onRemoveReminder: () {
-                                setState(() => _reminder = false);
-                              },
-                              onBack: widget.onBack,
-                              onContinue: _submit,
-                              titleStyle: type.h2,
-                              labelStyle: type.labelMd.copyWith(
-                                color: colors.contentPrimary,
-                              ),
-                              placeholderStyle: type.labelSm,
-                              valueStyle: type.labelSm.copyWith(
-                                color: colors.contentPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Positioned(
-                      top: 8,
-                      left: 0,
-                      right: 0,
-                      child: SheetHandle(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return _FormBody(
+      service: widget.service,
+      imagePath: _imagePath,
+      title: _custom ? _name.text : widget.service.name,
+      name: _custom ? _name : null,
+      editingName: _custom && _editingName,
+      onTitleTap: _custom ? () => setState(() => _editingName = true) : null,
+      onIconTap: _custom && widget.pickImage != null ? _pickCustomImage : null,
+      price: _price,
+      currency: _currency,
+      category: _category,
+      cycle: _cycle,
+      startDate: _startDate,
+      freeTrial: _freeTrial,
+      trialStart: _trialStart,
+      trialEnd: _trialEnd,
+      reminder: _reminder,
+      onCurrency: (fieldContext) async {
+        final value = await _pick(fieldContext, currencyOptions, _currency);
+        if (value != null) {
+          setState(() => _currency = value);
+        }
+      },
+      onCategory: (fieldContext) async {
+        final value = await _pick(fieldContext, categoryOptions, _category);
+        if (value != null) {
+          setState(() => _category = value);
+        }
+      },
+      onCycle: (fieldContext) async {
+        final value = await _pick(fieldContext, cycleOptions, _cycle);
+        if (value != null) {
+          setState(() => _cycle = value);
+        }
+      },
+      onStartDate: () async {
+        final value = await _pickDate(_startDate);
+        if (value != null) {
+          setState(() => _startDate = value);
+        }
+      },
+      onTrialChanged: (value) {
+        setState(() => _freeTrial = value);
+      },
+      onTrialStart: () async {
+        final value = await _pickDate(_trialStart);
+        if (value != null) {
+          setState(() => _trialStart = value);
+        }
+      },
+      onTrialEnd: () async {
+        final value = await _pickDate(_trialEnd);
+        if (value != null) {
+          setState(() => _trialEnd = value);
+        }
+      },
+      onAddReminder: () {
+        setState(() => _reminder = true);
+      },
+      onRemoveReminder: () {
+        setState(() => _reminder = false);
+      },
+      onBack: widget.onBack,
+      onContinue: _submit,
+      submitLabel: widget.submitLabel,
+      titleStyle: type.h2,
+      labelStyle: type.labelMd.copyWith(color: colors.contentPrimary),
+      placeholderStyle: type.labelSm,
+      valueStyle: type.labelSm.copyWith(color: colors.contentPrimary),
     );
   }
 }
@@ -318,6 +289,11 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 class _FormBody extends StatelessWidget {
   final ServiceInfo service;
   final String? imagePath;
+  final String title;
+  final TextEditingController? name;
+  final bool editingName;
+  final VoidCallback? onTitleTap;
+  final VoidCallback? onIconTap;
   final TextEditingController price;
   final String currency;
   final String? category;
@@ -338,6 +314,7 @@ class _FormBody extends StatelessWidget {
   final VoidCallback onRemoveReminder;
   final VoidCallback onBack;
   final VoidCallback onContinue;
+  final String submitLabel;
   final TextStyle titleStyle;
   final TextStyle labelStyle;
   final TextStyle placeholderStyle;
@@ -346,6 +323,11 @@ class _FormBody extends StatelessWidget {
   const _FormBody({
     required this.service,
     required this.imagePath,
+    required this.title,
+    required this.name,
+    required this.editingName,
+    required this.onTitleTap,
+    required this.onIconTap,
     required this.price,
     required this.currency,
     required this.category,
@@ -366,6 +348,7 @@ class _FormBody extends StatelessWidget {
     required this.onRemoveReminder,
     required this.onBack,
     required this.onContinue,
+    required this.submitLabel,
     required this.titleStyle,
     required this.labelStyle,
     required this.placeholderStyle,
@@ -383,25 +366,59 @@ class _FormBody extends StatelessWidget {
           child: Column(
             spacing: 8,
             children: [
-              Container(
-                width: 88,
-                height: 88,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: colors.bgPrimary,
-                  borderRadius: BorderRadius.circular(16),
+              GestureDetector(
+                key: const Key('custom-icon'),
+                onTap: onIconTap,
+                child: Container(
+                  width: 88,
+                  height: 88,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: colors.bgPrimary,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: imagePath != null
+                      ? Image.file(File(imagePath!), fit: BoxFit.cover)
+                      : service.id == addCustom.id
+                      ? Center(
+                          child: SvgPicture.asset(
+                            'assets/icons/plus.svg',
+                            key: const Key('custom-plus'),
+                            width: 32,
+                            height: 32,
+                            colorFilter: ColorFilter.mode(
+                              colors.contentPrimary,
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                        )
+                      : Image.asset(service.heroIcon, fit: BoxFit.contain),
                 ),
-                child: imagePath == null
-                    ? Image.asset(service.heroIcon, fit: BoxFit.contain)
-                    : Image.file(File(imagePath!), fit: BoxFit.cover),
               ),
               SizedBox(
                 width: double.infinity,
-                child: Text(
-                  service.name,
-                  textAlign: TextAlign.center,
-                  style: titleStyle,
-                ),
+                child: editingName && name != null
+                    ? TextField(
+                        key: const Key('custom-name-field'),
+                        controller: name,
+                        autofocus: true,
+                        textAlign: TextAlign.center,
+                        style: titleStyle,
+                        cursorColor: context.colors.contentPrimary,
+                        decoration: const InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                        ),
+                      )
+                    : GestureDetector(
+                        key: const Key('custom-name'),
+                        onTap: onTitleTap,
+                        child: Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: titleStyle,
+                        ),
+                      ),
               ),
             ],
           ),
@@ -624,7 +641,7 @@ class _FormBody extends StatelessWidget {
                 Expanded(
                   child: AppButton(
                     key: const Key('form-continue'),
-                    label: 'Continue',
+                    label: submitLabel,
                     width: AppButtonWidth.fill,
                     onTap: onContinue,
                   ),

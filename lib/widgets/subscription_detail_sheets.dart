@@ -1,12 +1,10 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'app_button.dart';
-import 'sheet_chrome.dart';
 
 class EditLine {
   final String label;
@@ -100,46 +98,109 @@ class SubscriptionDetailsSheet extends StatelessWidget {
     final start = item.billingDate == null
         ? ''
         : formatListDate(item.billingDate!);
-    return AnchoredSheet(
-      onDismiss: onBack,
-      child: Column(
-        spacing: 20,
-        children: [
-          _ServiceHeading(
-            name: item.name,
-            iconAsset: iconAsset,
-            iconFile: iconFile,
-          ),
-          Column(
-            children: [
-              _FactRow(
-                label: 'Price',
-                value: formatMoney(item.price, item.currencyCode),
-              ),
-              _FactRow(label: 'Category', value: item.category ?? ''),
-              _FactRow(label: 'Frequency', value: item.cycle),
-              _FactRow(label: 'Start Date', value: start),
-              _FactRow(label: 'Times Paid', value: '${item.timesPaid}'),
-              _FactRow(
-                label: 'Total Spent',
-                value: formatMoney(item.totalSpent, item.currencyCode),
-              ),
-              _FactRow(
-                label: 'Free Trial?',
-                value: item.freeTrial ? 'Yes' : 'No',
-              ),
-            ],
-          ),
+    return Column(
+      spacing: 20,
+      children: [
+        _ServiceHeading(
+          name: item.name,
+          iconAsset: iconAsset,
+          iconFile: iconFile,
+        ),
+        Column(
+          children: [
+            _FactRow(
+              label: 'Price',
+              value: formatMoney(item.price, item.currencyCode),
+            ),
+            _FactRow(label: 'Category', value: item.category ?? ''),
+            _FactRow(label: 'Frequency', value: item.cycle),
+            _FactRow(label: 'Start Date', value: start),
+            _FactRow(label: 'Times Paid', value: '${item.timesPaid}'),
+            _FactRow(
+              label: 'Total Spent',
+              value: formatMoney(item.totalSpent, item.currencyCode),
+            ),
+            _FactRow(
+              label: 'Free Trial?',
+              value: item.freeTrial ? 'Yes' : 'No',
+            ),
+          ],
+        ),
+        _SheetButtons(
+          leftKey: 'details-back',
+          leftLabel: 'Back',
+          onLeft: onBack,
+          rightKey: 'details-continue',
+          rightLabel: 'Edit',
+          onRight: onContinue,
+        ),
+      ],
+    );
+  }
+}
+
+class HistoryDetailsSheet extends StatelessWidget {
+  final HistoryEntry entry;
+  final String iconAsset;
+  final String? iconFile;
+  final bool showActions;
+  final VoidCallback onDismiss;
+  final VoidCallback onEdit;
+
+  const HistoryDetailsSheet({
+    super.key,
+    required this.entry,
+    required this.iconAsset,
+    this.iconFile,
+    required this.showActions,
+    required this.onDismiss,
+    required this.onEdit,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final start = entry.startDate == null
+        ? ''
+        : formatListDate(entry.startDate!);
+    return Column(
+      spacing: 20,
+      children: [
+        _ServiceHeading(
+          name: entry.name,
+          iconAsset: iconAsset,
+          iconFile: iconFile,
+        ),
+        Column(
+          children: [
+            _FactRow(
+              label: 'Price',
+              value: formatMoney(entry.price, entry.currencyCode),
+            ),
+            _FactRow(label: 'Category', value: entry.category ?? ''),
+            _FactRow(label: 'Frequency', value: entry.cycle),
+            _FactRow(label: 'Date', value: formatListDate(entry.date)),
+            _FactRow(label: 'Start Date', value: start),
+            _FactRow(label: 'Times Paid', value: '${entry.timesPaid}'),
+            _FactRow(
+              label: 'Total Spent',
+              value: formatMoney(entry.totalSpent, entry.currencyCode),
+            ),
+            _FactRow(
+              label: 'Free Trial?',
+              value: entry.freeTrial ? 'Yes' : 'No',
+            ),
+          ],
+        ),
+        if (showActions)
           _SheetButtons(
-            leftKey: 'details-back',
+            leftKey: 'history-details-back',
             leftLabel: 'Back',
-            onLeft: onBack,
-            rightKey: 'details-continue',
-            rightLabel: 'Continue',
-            onRight: onContinue,
+            onLeft: onDismiss,
+            rightKey: 'history-edit',
+            rightLabel: 'Edit',
+            onRight: onEdit,
           ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -165,34 +226,31 @@ class ConfirmEditsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lines = editsBetween(before, after);
-    return AnchoredSheet(
-      onDismiss: onBack,
-      child: Column(
-        spacing: 20,
-        children: [
-          _ServiceHeading(
-            name: after.name,
-            iconAsset: iconAsset,
-            iconFile: iconFile,
-            message:
-                'You made these edits to \u201C${after.name}\u201D click confirm to save.',
-          ),
-          Column(
-            children: [
-              for (final line in lines)
-                _FactRow(label: line.label, value: line.value),
-            ],
-          ),
-          _SheetButtons(
-            leftKey: 'confirm-back',
-            leftLabel: 'Back',
-            onLeft: onBack,
-            rightKey: 'confirm-continue',
-            rightLabel: 'Continue',
-            onRight: onContinue,
-          ),
-        ],
-      ),
+    return Column(
+      spacing: 20,
+      children: [
+        _ServiceHeading(
+          name: after.name,
+          iconAsset: iconAsset,
+          iconFile: iconFile,
+          message:
+              'You made these edits to \u201C${after.name}\u201D click confirm to save.',
+        ),
+        Column(
+          children: [
+            for (final line in lines)
+              _FactRow(label: line.label, value: line.value),
+          ],
+        ),
+        _SheetButtons(
+          leftKey: 'confirm-back',
+          leftLabel: 'Back',
+          onLeft: onBack,
+          rightKey: 'confirm-continue',
+          rightLabel: 'Continue',
+          onRight: onContinue,
+        ),
+      ],
     );
   }
 }
@@ -212,163 +270,128 @@ class DeleteSubscriptionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.typography;
-    return AnchoredSheet(
-      onDismiss: onCancel,
-      child: Column(
-        spacing: 16,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Column(
-              spacing: 8,
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: Text(
-                    'Delete $name?',
-                    textAlign: TextAlign.center,
-                    style: type.h2,
-                  ),
-                ),
-                Text(
-                  'Lorem ipsum dolor sit amet consectetur. Vitae mauris porttitor aliquet odio enim.',
+    return Column(
+      spacing: 16,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            spacing: 8,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: Text(
+                  'Delete $name?',
                   textAlign: TextAlign.center,
-                  style: type.bodyMd,
+                  style: type.h2,
                 ),
-              ],
-            ),
+              ),
+              Text(
+                'This removes the subscription from your list. You can undo it right after.',
+                textAlign: TextAlign.center,
+                style: type.bodyMd,
+              ),
+            ],
           ),
-          _SheetButtons(
-            leftKey: 'delete-cancel',
-            leftLabel: 'Cancel',
-            onLeft: onCancel,
-            rightKey: 'delete-confirm',
-            rightLabel: 'Delete',
-            onRight: onDelete,
-            rightVariant: AppButtonVariant.destructive,
-          ),
-        ],
-      ),
+        ),
+        _SheetButtons(
+          leftKey: 'delete-cancel',
+          leftLabel: 'Cancel',
+          onLeft: onCancel,
+          rightKey: 'delete-confirm',
+          rightLabel: 'Delete',
+          onRight: onDelete,
+          rightVariant: AppButtonVariant.destructive,
+        ),
+      ],
     );
   }
 }
 
-class UndoToast extends StatelessWidget {
+class UndoToast extends StatefulWidget {
   final String message;
   final VoidCallback onUndo;
 
   const UndoToast({super.key, required this.message, required this.onUndo});
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final type = context.typography;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.bgSecondary,
-        borderRadius: BorderRadius.circular(32),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Text(
-                message,
-                style: type.labelMd.copyWith(color: colors.contentPrimary),
-              ),
-            ),
-            GestureDetector(
-              key: const Key('undo-button'),
-              onTap: onUndo,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.bgTertiary,
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  child: Text(
-                    'Undo',
-                    style: type.labelSm.copyWith(color: colors.contentPrimary),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<UndoToast> createState() => _UndoToastState();
 }
 
-class AnchoredSheet extends StatelessWidget {
-  final Widget child;
-  final VoidCallback onDismiss;
+class _UndoToastState extends State<UndoToast>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
 
-  const AnchoredSheet({
-    super.key,
-    required this.child,
-    required this.onDismiss,
-  });
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final media = MediaQuery.of(context);
-    final bottom = math.max(
-      media.viewPadding.bottom + 2,
-      media.viewInsets.bottom,
-    );
-    final maxHeight = media.size.height - media.viewPadding.top - 20 - bottom;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: onDismiss,
-              behavior: HitTestBehavior.opaque,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: bottom,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: Material(
-                color: colors.bgSecondary,
-                borderRadius: BorderRadius.circular(32),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    CustomScrollView(
-                      shrinkWrap: true,
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-                          sliver: SliverToBoxAdapter(child: child),
-                        ),
-                      ],
-                    ),
-                    const Positioned(
-                      top: 8,
-                      left: 0,
-                      right: 0,
-                      child: SheetHandle(),
-                    ),
-                  ],
+    final type = context.typography;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, (1 - t) * -120),
+          child: child,
+        );
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.bgSecondary,
+          borderRadius: BorderRadius.circular(32),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Text(
+                  widget.message,
+                  style: type.labelMd.copyWith(color: colors.contentPrimary),
                 ),
               ),
-            ),
+              GestureDetector(
+                key: const Key('undo-button'),
+                onTap: widget.onUndo,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.bgTertiary,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    child: Text(
+                      'Undo',
+                      style: type.labelSm.copyWith(
+                        color: colors.contentPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
