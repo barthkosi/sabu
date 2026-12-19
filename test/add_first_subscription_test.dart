@@ -253,6 +253,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 0);
     expect(find.text('Add Custom'), findsOneWidget);
+    expect(find.byKey(const Key('custom-plus')), findsOneWidget);
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.text('Popular'), findsNothing);
 
@@ -274,6 +275,25 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Studio Pass'), findsOneWidget);
+  });
+
+  testWidgets('add custom uses the search text as the name', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      app(const HomePage(openAddSheet: true, expandAddSheet: true)),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('service-search')), 'Grokbots');
+    await tester.pumpAndSettle();
+    expect(find.text('Add Custom'), findsOneWidget);
+    expect(find.byKey(const ValueKey('service-netflix')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('service-add-custom')));
+    await tester.pumpAndSettle();
+    expect(find.text('Grokbots'), findsOneWidget);
+    expect(find.text('Add Custom'), findsNothing);
+    expect(find.byKey(const Key('custom-plus')), findsOneWidget);
+    expect(find.text('Free Trial?'), findsOneWidget);
   });
 
   testWidgets('a stored subscription is listed with its billing date', (
