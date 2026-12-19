@@ -381,29 +381,8 @@ class _HistoryPageState extends State<HistoryPage> {
                           child: Row(
                             spacing: 8,
                             children: [
-                              SizedBox(
-                                width: 40,
-                                height: 40,
-                                child: GestureDetector(
-                                  key: const Key('history-back'),
-                                  onTap: () => Navigator.of(context).pop(),
-                                  behavior: HitTestBehavior.opaque,
-                                  child: Align(
-                                    alignment: Alignment.center,
-                                    child: Transform.translate(
-                                      offset: const Offset(-4, 0),
-                                      child: SvgPicture.asset(
-                                        'assets/icons/chevron-left.svg',
-                                        width: 24,
-                                        height: 24,
-                                        colorFilter: ColorFilter.mode(
-                                          colors.contentPrimary,
-                                          BlendMode.srcIn,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                              _HistoryBackButton(
+                                onTap: () => Navigator.of(context).pop(),
                               ),
                               Expanded(
                                 child: Text(
@@ -478,6 +457,61 @@ class _HistoryPageState extends State<HistoryPage> {
                   child: sheetChild,
                 ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryBackButton extends StatefulWidget {
+  final VoidCallback onTap;
+
+  const _HistoryBackButton({required this.onTap});
+
+  @override
+  State<_HistoryBackButton> createState() => _HistoryBackButtonState();
+}
+
+class _HistoryBackButtonState extends State<_HistoryBackButton> {
+  var _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed == value) return;
+    setState(() => _pressed = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Listener(
+      onPointerDown: (_) => _setPressed(true),
+      onPointerUp: (_) => _setPressed(false),
+      onPointerCancel: (_) => _setPressed(false),
+      child: GestureDetector(
+        key: const Key('history-back'),
+        onTap: widget.onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Opacity(
+          opacity: _pressed ? 0.6 : 1,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Align(
+              alignment: Alignment.center,
+              child: Transform.translate(
+                offset: const Offset(-4, 0),
+                child: SvgPicture.asset(
+                  'assets/icons/chevron-left.svg',
+                  width: 24,
+                  height: 24,
+                  colorFilter: ColorFilter.mode(
+                    colors.contentPrimary,
+                    BlendMode.srcIn,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),

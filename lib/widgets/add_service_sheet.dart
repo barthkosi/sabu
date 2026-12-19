@@ -155,14 +155,8 @@ class AddServiceSheetState extends State<AddServiceSheet>
     });
   }
 
-  Future<void> _choose(ServiceInfo service) async {
-    if (service.id != addCustom.id) {
-      widget.onSelect(service);
-      return;
-    }
-    final path = await widget.pickImage();
-    if (!mounted || path == null) return;
-    widget.onSelect(service, imagePath: path);
+  void _choose(ServiceInfo service) {
+    widget.onSelect(service);
   }
 
   @override
@@ -180,7 +174,12 @@ class AddServiceSheetState extends State<AddServiceSheet>
     final inset = 16 * (1 - _t);
     final query = _search.text;
     final searching = query.trim().isNotEmpty;
-    final all = allServices.where((service) => service.matchesQuery(query));
+    final matched = allServices
+        .where((service) => service.matchesQuery(query))
+        .toList();
+    final all = searching
+        ? [addCustom, ...matched.where((service) => service.id != addCustom.id)]
+        : matched;
     final showingForm = widget.form != null;
     final formBottom = math.max(bottomInset, media.viewInsets.bottom);
     final maxFormHeight = height - media.viewPadding.top - 20 - formBottom;
@@ -294,13 +293,14 @@ class AddServiceSheetState extends State<AddServiceSheet>
                                 if (!searching) ...[
                                   _PopularSection(
                                     services: popularServices,
-                                    onSelect: _choose,
+                                    onSelect: (service) async =>
+                                        _choose(service),
                                   ),
                                   const SizedBox(height: 16),
                                 ],
                                 _AllSection(
                                   services: all.toList(),
-                                  onSelect: _choose,
+                                  onSelect: (service) async => _choose(service),
                                 ),
                               ]),
                             ),

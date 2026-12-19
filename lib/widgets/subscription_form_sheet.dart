@@ -58,6 +58,7 @@ class SubscriptionFormSheet extends StatefulWidget {
   final VoidCallback onBack;
   final ValueChanged<Subscription> onContinue;
   final String submitLabel;
+  final Future<String?> Function()? pickImage;
 
   const SubscriptionFormSheet({
     super.key,
@@ -67,6 +68,7 @@ class SubscriptionFormSheet extends StatefulWidget {
     this.imagePath,
     this.seed = const FormSeed(),
     this.submitLabel = 'Continue',
+    this.pickImage,
   });
 
   @override
@@ -75,6 +77,9 @@ class SubscriptionFormSheet extends StatefulWidget {
 
 class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   late final TextEditingController _price;
+  late final TextEditingController _name;
+  late String? _imagePath;
+  var _editingName = false;
   late String _currency;
   late String? _category;
   late String _cycle;
@@ -89,6 +94,8 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     super.initState();
     final seed = widget.seed;
     _price = TextEditingController(text: seed.price);
+    _name = TextEditingController(text: widget.service.name);
+    _imagePath = widget.imagePath;
     _currency = seed.currency ?? defaultCurrency;
     _category = seed.category;
     _cycle = seed.cycle ?? defaultCycle;
@@ -102,7 +109,18 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   @override
   void dispose() {
     _price.dispose();
+    _name.dispose();
     super.dispose();
+  }
+
+  bool get _custom => widget.service.id == addCustom.id;
+
+  Future<void> _pickCustomImage() async {
+    final pick = widget.pickImage;
+    if (pick == null) return;
+    final path = await pick();
+    if (!mounted || path == null) return;
+    setState(() => _imagePath = path);
   }
 
   Future<String?> _pick(
@@ -156,16 +174,19 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
   void _submit() {
     final price = double.tryParse(_price.text.trim()) ?? 0;
+    final customName = _name.text.trim();
     widget.onContinue(
       Subscription(
-        name: widget.service.name,
+        name: _custom && customName.isNotEmpty
+            ? customName
+            : widget.service.name,
         price: price,
         currencyCode: _currency,
         cycle: _cycle,
         billingDate: _startDate,
         startDate: _startDate,
         iconAsset: widget.service.rowIcon,
-        iconFile: widget.imagePath,
+        iconFile: _imagePath,
         iconFit: widget.service.rowFit,
         category: _category,
         freeTrial: _freeTrial,
@@ -184,7 +205,12 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
     return _FormBody(
       service: widget.service,
-      imagePath: widget.imagePath,
+      imagePath: _imagePath,
+      title: _custom ? _name.text : widget.service.name,
+      name: _custom ? _name : null,
+      editingName: _custom && _editingName,
+      onTitleTap: _custom ? () => setState(() => _editingName = true) : null,
+      onIconTap: _custom && widget.pickImage != null ? _pickCustomImage : null,
       price: _price,
       currency: _currency,
       category: _category,
@@ -253,6 +279,11 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 class _FormBody extends StatelessWidget {
   final ServiceInfo service;
   final String? imagePath;
+  final String title;
+  final TextEditingController? name;
+  final bool editingName;
+  final VoidCallback? onTitleTap;
+  final VoidCallback? onIconTap;
   final TextEditingController price;
   final String currency;
   final String? category;
@@ -282,6 +313,11 @@ class _FormBody extends StatelessWidget {
   const _FormBody({
     required this.service,
     required this.imagePath,
+    required this.title,
+    required this.name,
+    required this.editingName,
+    required this.onTitleTap,
+    required this.onIconTap,
     required this.price,
     required this.currency,
     required this.category,
@@ -320,25 +356,46 @@ class _FormBody extends StatelessWidget {
           child: Column(
             spacing: 8,
             children: [
-              Container(
-                width: 88,
-                height: 88,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: colors.bgPrimary,
-                  borderRadius: BorderRadius.circular(16),
+              GestureDetector(
+                key: const Key('custom-icon'),
+                onTap: onIconTap,
+                child: Container(
+                  width: 88,
+                  height: 88,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: colors.bgPrimary,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: imagePath == null
+                      ? Image.asset(service.heroIcon, fit: BoxFit.contain)
+                      : Image.file(File(imagePath!), fit: BoxFit.cover),
                 ),
-                child: imagePath == null
-                    ? Image.asset(service.heroIcon, fit: BoxFit.contain)
-                    : Image.file(File(imagePath!), fit: BoxFit.cover),
               ),
               SizedBox(
                 width: double.infinity,
-                child: Text(
-                  service.name,
-                  textAlign: TextAlign.center,
-                  style: titleStyle,
-                ),
+                child: editingName && name != null
+                    ? TextField(
+                        key: const Key('custom-name-field'),
+                        controller: name,
+                        autofocus: true,
+                        textAlign: TextAlign.center,
+                        style: titleStyle,
+                        cursorColor: context.colors.contentPrimary,
+                        decoration: const InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                        ),
+                      )
+                    : GestureDetector(
+                        key: const Key('custom-name'),
+                        onTap: onTitleTap,
+                        child: Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: titleStyle,
+                        ),
+                      ),
               ),
             ],
           ),
