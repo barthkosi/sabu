@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
@@ -117,6 +119,7 @@ class FieldShell extends StatelessWidget {
 class ServiceRow extends StatelessWidget {
   final String name;
   final String iconAsset;
+  final String? iconFile;
   final BoxFit iconFit;
   final String? date;
   final String? price;
@@ -127,6 +130,7 @@ class ServiceRow extends StatelessWidget {
     super.key,
     required this.name,
     required this.iconAsset,
+    this.iconFile,
     this.iconFit = BoxFit.contain,
     this.date,
     this.price,
@@ -161,7 +165,9 @@ class ServiceRow extends StatelessWidget {
                       color: colors.bgPrimary,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: Image.asset(iconAsset, fit: iconFit),
+                    child: iconFile == null
+                        ? Image.asset(iconAsset, fit: iconFit)
+                        : Image.file(File(iconFile!), fit: BoxFit.cover),
                   ),
                   Expanded(
                     child: Column(

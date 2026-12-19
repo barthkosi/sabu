@@ -61,8 +61,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Popular'), findsOneWidget);
-    expect(find.text('Netflix'), findsNothing);
+    expect(find.text('Netflix'), findsOneWidget);
     expect(find.text('Nextflix'), findsOneWidget);
+    expect(find.text('Amazon Prime Video'), findsOneWidget);
+    expect(find.text('X'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('popular-netflix')));
     await tester.pumpAndSettle();
@@ -84,6 +86,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('End Date'), findsOneWidget);
     expect(find.byKey(const Key('trial-start-field')), findsOneWidget);
+    expect(find.byKey(const Key('start-date-field')), findsNothing);
+    expect(find.text('Monthly'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('reminder-add')));
     await tester.pumpAndSettle();
@@ -119,15 +123,77 @@ void main() {
     expect(find.text('No Subscriptions'), findsNothing);
   });
 
-  testWidgets('search filters the service list', (tester) async {
+  testWidgets('search expands the sheet and filters only the all list', (
+    tester,
+  ) async {
     await usePhone(tester);
     await tester.pumpWidget(app(const HomePage(openAddSheet: true)));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('service-search')), 'claude');
+
+    final netflixTile = tester.getSize(
+      find.byKey(const ValueKey('popular-netflix')),
+    );
+    final primeTile = tester.getSize(
+      find.byKey(const ValueKey('popular-prime')),
+    );
+    expect(netflixTile.width, moreOrLessEquals(primeTile.width, epsilon: 0.5));
+    expect(netflixTile.width, lessThan(120));
+
+    await tester.tap(find.byKey(const Key('service-search')));
     await tester.pumpAndSettle();
-    expect(find.text('Claude'), findsOneWidget);
-    expect(find.text('Nextflix'), findsNothing);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('add-sheet'))).dy,
+      lessThan(120),
+    );
+    expect(find.text('Popular'), findsOneWidget);
+    final expandedNetflix = tester.getSize(
+      find.byKey(const ValueKey('popular-netflix')),
+    );
+    final expandedX = tester.getSize(find.byKey(const ValueKey('popular-x')));
+    expect(
+      expandedNetflix.width,
+      moreOrLessEquals(expandedX.width, epsilon: 0.5),
+    );
+    expect(expandedNetflix.width, greaterThan(60));
+    expect(expandedNetflix.width, lessThan(120));
+
+    await tester.enterText(
+      find.byKey(const Key('service-search')),
+      'Amazon Prime',
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Popular'), findsNothing);
+    expect(find.byKey(const ValueKey('popular-prime')), findsNothing);
+    expect(find.text('Amazon Prime Video'), findsOneWidget);
+    expect(find.text('ChatGPT'), findsNothing);
+    expect(find.text('Netflix'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('service-search')), 'x');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('service-x')), findsOneWidget);
+    expect(find.text('Popular'), findsNothing);
+  });
+
+  testWidgets('add custom opens the gallery before the form', (tester) async {
+    await usePhone(tester);
+    var calls = 0;
+    await tester.pumpWidget(
+      app(
+        HomePage(
+          openAddSheet: true,
+          pickImage: () async {
+            calls += 1;
+            return null;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('service-add-custom')));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('Free Trial?'), findsNothing);
+    expect(find.text('Popular'), findsOneWidget);
   });
 
   testWidgets('a stored subscription is listed with its billing date', (

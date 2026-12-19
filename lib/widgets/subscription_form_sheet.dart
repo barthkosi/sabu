@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ class FormSeed {
 
 class SubscriptionFormSheet extends StatefulWidget {
   final ServiceInfo service;
+  final String? imagePath;
   final FormSeed seed;
   final VoidCallback onBack;
   final ValueChanged<Subscription> onContinue;
@@ -41,6 +43,7 @@ class SubscriptionFormSheet extends StatefulWidget {
     required this.service,
     required this.onBack,
     required this.onContinue,
+    this.imagePath,
     this.seed = const FormSeed(),
   });
 
@@ -80,47 +83,42 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     super.dispose();
   }
 
-  Future<String?> _pick(List<String> options, String? current) {
+  Future<String?> _pick(
+    BuildContext fieldContext,
+    List<String> options,
+    String? current,
+  ) {
     FocusManager.instance.primaryFocus?.unfocus();
-    return showModalBottomSheet<String>(
+    final colors = context.colors;
+    final type = context.typography;
+    final box = fieldContext.findRenderObject()! as RenderBox;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
+    final selected = showMenu<String>(
       context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x00000000),
-      builder: (context) {
-        final colors = context.colors;
-        final type = context.typography;
-        final bottom = MediaQuery.viewPaddingOf(context).bottom + 2;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
-          child: Material(
-            color: colors.bgSecondary,
-            borderRadius: BorderRadius.circular(32),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
-                children: [
-                  for (final option in options)
-                    FieldShell(
-                      onTap: () => Navigator.of(context).pop(option),
-                      child: Text(
-                        option,
-                        style: type.labelSm.copyWith(
-                          color: option == current
-                              ? colors.contentPrimary
-                              : colors.contentTertiary,
-                        ),
-                      ),
-                    ),
-                ],
+      color: colors.bgSecondary,
+      surfaceTintColor: Colors.transparent,
+      position: RelativeRect.fromRect(
+        origin & box.size,
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        for (final option in options)
+          PopupMenuItem<String>(
+            value: option,
+            child: Text(
+              option,
+              style: type.labelSm.copyWith(
+                color: option == current
+                    ? colors.contentPrimary
+                    : colors.contentTertiary,
               ),
             ),
           ),
-        );
-      },
+      ],
     );
+    return selected;
   }
 
   Future<DateTime?> _pickDate(DateTime? current) {
@@ -144,6 +142,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
         cycle: _cycle,
         billingDate: _startDate,
         iconAsset: widget.service.rowIcon,
+        iconFile: widget.imagePath,
         iconFit: widget.service.rowFit,
         category: _category,
         freeTrial: _freeTrial,
@@ -195,6 +194,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                           sliver: SliverToBoxAdapter(
                             child: _FormBody(
                               service: widget.service,
+                              imagePath: widget.imagePath,
                               price: _price,
                               currency: _currency,
                               category: _category,
@@ -204,8 +204,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                               trialStart: _trialStart,
                               trialEnd: _trialEnd,
                               reminder: _reminder,
-                              onCurrency: () async {
+                              onCurrency: (fieldContext) async {
                                 final value = await _pick(
+                                  fieldContext,
                                   currencyOptions,
                                   _currency,
                                 );
@@ -213,8 +214,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                                   setState(() => _currency = value);
                                 }
                               },
-                              onCategory: () async {
+                              onCategory: (fieldContext) async {
                                 final value = await _pick(
+                                  fieldContext,
                                   categoryOptions,
                                   _category,
                                 );
@@ -222,8 +224,12 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                                   setState(() => _category = value);
                                 }
                               },
-                              onCycle: () async {
-                                final value = await _pick(cycleOptions, _cycle);
+                              onCycle: (fieldContext) async {
+                                final value = await _pick(
+                                  fieldContext,
+                                  cycleOptions,
+                                  _cycle,
+                                );
                                 if (value != null) {
                                   setState(() => _cycle = value);
                                 }
@@ -289,6 +295,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
 
 class _FormBody extends StatelessWidget {
   final ServiceInfo service;
+  final String? imagePath;
   final TextEditingController price;
   final String currency;
   final String? category;
@@ -298,9 +305,9 @@ class _FormBody extends StatelessWidget {
   final DateTime? trialStart;
   final DateTime? trialEnd;
   final bool reminder;
-  final VoidCallback onCurrency;
-  final VoidCallback onCategory;
-  final VoidCallback onCycle;
+  final Future<void> Function(BuildContext context) onCurrency;
+  final Future<void> Function(BuildContext context) onCategory;
+  final Future<void> Function(BuildContext context) onCycle;
   final VoidCallback onStartDate;
   final ValueChanged<bool> onTrialChanged;
   final VoidCallback onTrialStart;
@@ -316,6 +323,7 @@ class _FormBody extends StatelessWidget {
 
   const _FormBody({
     required this.service,
+    required this.imagePath,
     required this.price,
     required this.currency,
     required this.category,
@@ -361,7 +369,9 @@ class _FormBody extends StatelessWidget {
                   color: colors.bgPrimary,
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Image.asset(service.heroIcon, fit: BoxFit.contain),
+                child: imagePath == null
+                    ? Image.asset(service.heroIcon, fit: BoxFit.contain)
+                    : Image.file(File(imagePath!), fit: BoxFit.cover),
               ),
               SizedBox(
                 width: double.infinity,
@@ -408,49 +418,63 @@ class _FormBody extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: FieldShell(
-                        key: const Key('currency-field'),
-                        showChevron: true,
-                        onTap: onCurrency,
-                        child: Text(currency, style: valueStyle),
+                      child: Builder(
+                        builder: (fieldContext) {
+                          return FieldShell(
+                            key: const Key('currency-field'),
+                            showChevron: true,
+                            onTap: () => onCurrency(fieldContext),
+                            child: Text(currency, style: valueStyle),
+                          );
+                        },
                       ),
                     ),
                   ],
                 ),
-                FieldShell(
-                  key: const Key('category-field'),
-                  showChevron: true,
-                  onTap: onCategory,
-                  child: Text(
-                    category ?? 'Category',
-                    style: category == null ? placeholderStyle : valueStyle,
-                  ),
+                Builder(
+                  builder: (fieldContext) {
+                    return FieldShell(
+                      key: const Key('category-field'),
+                      showChevron: true,
+                      onTap: () => onCategory(fieldContext),
+                      child: Text(
+                        category ?? 'Category',
+                        style: category == null ? placeholderStyle : valueStyle,
+                      ),
+                    );
+                  },
                 ),
                 Row(
                   spacing: 12,
                   children: [
                     Expanded(
-                      child: FieldShell(
-                        key: const Key('cycle-field'),
-                        showChevron: true,
-                        onTap: onCycle,
-                        child: Text(cycle, style: valueStyle),
+                      child: Builder(
+                        builder: (fieldContext) {
+                          return FieldShell(
+                            key: const Key('cycle-field'),
+                            showChevron: true,
+                            onTap: () => onCycle(fieldContext),
+                            child: Text(cycle, style: valueStyle),
+                          );
+                        },
                       ),
                     ),
                     Expanded(
-                      child: FieldShell(
-                        key: const Key('start-date-field'),
-                        showChevron: true,
-                        onTap: onStartDate,
-                        child: Text(
-                          startDate == null
-                              ? 'Start Date'
-                              : formatFieldDate(startDate!),
-                          style: startDate == null
-                              ? placeholderStyle
-                              : valueStyle,
-                        ),
-                      ),
+                      child: freeTrial
+                          ? const SizedBox.shrink()
+                          : FieldShell(
+                              key: const Key('start-date-field'),
+                              showChevron: true,
+                              onTap: onStartDate,
+                              child: Text(
+                                startDate == null
+                                    ? 'Start Date'
+                                    : formatFieldDate(startDate!),
+                                style: startDate == null
+                                    ? placeholderStyle
+                                    : valueStyle,
+                              ),
+                            ),
                     ),
                   ],
                 ),

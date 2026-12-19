@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../models/catalog.dart';
 import '../models/subscription.dart';
+import '../services/gallery_image.dart';
 import '../state/subscription_scope.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
@@ -18,6 +19,7 @@ class HomePage extends StatefulWidget {
   final bool expandAddSheet;
   final ServiceInfo? openService;
   final FormSeed seed;
+  final Future<String?> Function() pickImage;
 
   const HomePage({
     super.key,
@@ -25,6 +27,7 @@ class HomePage extends StatefulWidget {
     this.expandAddSheet = false,
     this.openService,
     this.seed = const FormSeed(),
+    this.pickImage = pickGalleryImage,
   });
 
   @override
@@ -34,6 +37,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   late bool _addOpen;
   ServiceInfo? _service;
+  String? _imagePath;
 
   @override
   void initState() {
@@ -45,6 +49,7 @@ class _HomePageState extends State<HomePage> {
   void _openAdd() {
     setState(() {
       _service = null;
+      _imagePath = null;
       _addOpen = true;
     });
   }
@@ -53,9 +58,10 @@ class _HomePageState extends State<HomePage> {
     setState(() => _addOpen = false);
   }
 
-  void _openService(ServiceInfo service) {
+  void _openService(ServiceInfo service, {String? imagePath}) {
     setState(() {
       _service = service;
+      _imagePath = imagePath;
       _addOpen = false;
     });
   }
@@ -63,6 +69,7 @@ class _HomePageState extends State<HomePage> {
   void _closeForm() {
     setState(() {
       _service = null;
+      _imagePath = null;
       _addOpen = true;
     });
   }
@@ -201,7 +208,7 @@ class _HomePageState extends State<HomePage> {
                                     ),
                                   ),
                                   Text(
-                                    formatMoney(store.dueTotal),
+                                    formatDue(subscriptions),
                                     textAlign: TextAlign.center,
                                     style: type.display.copyWith(
                                       height: 76.8 / 64,
@@ -275,13 +282,17 @@ class _HomePageState extends State<HomePage> {
                                         ServiceRow(
                                           name: item.name,
                                           iconAsset: item.iconAsset,
+                                          iconFile: item.iconFile,
                                           iconFit: item.iconFit,
                                           date: item.billingDate == null
                                               ? null
                                               : formatListDate(
                                                   item.billingDate!,
                                                 ),
-                                          price: formatMoney(item.price),
+                                          price: formatMoney(
+                                            item.price,
+                                            item.currencyCode,
+                                          ),
                                           cycle: item.cycle,
                                         ),
                                     ],
@@ -307,10 +318,12 @@ class _HomePageState extends State<HomePage> {
                   initialExpanded: widget.expandAddSheet,
                   onSelect: _openService,
                   onDismiss: _closeAdd,
+                  pickImage: widget.pickImage,
                 ),
               if (_service != null)
                 SubscriptionFormSheet(
                   service: _service!,
+                  imagePath: _imagePath,
                   seed: widget.seed,
                   onBack: _closeForm,
                   onContinue: _save,

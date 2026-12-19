@@ -7,15 +7,19 @@ import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'sheet_chrome.dart';
 
+typedef ServiceChosen = void Function(ServiceInfo service, {String? imagePath});
+
 class AddServiceSheet extends StatefulWidget {
   final bool initialExpanded;
-  final ValueChanged<ServiceInfo> onSelect;
+  final ServiceChosen onSelect;
   final VoidCallback onDismiss;
+  final Future<String?> Function() pickImage;
 
   const AddServiceSheet({
     super.key,
     required this.onSelect,
     required this.onDismiss,
+    required this.pickImage,
     this.initialExpanded = false,
   });
 
@@ -27,18 +31,31 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
   late double _t;
   bool _dragging = false;
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
 
   @override
   void initState() {
     super.initState();
     _t = widget.initialExpanded ? 1 : 0;
     _search.addListener(() => setState(() {}));
+    _searchFocus.addListener(() {
+      if (_searchFocus.hasFocus) _expand();
+    });
   }
 
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
+  }
+
+  void _expand() {
+    if (_t == 1) return;
+    setState(() {
+      _dragging = false;
+      _t = 1;
+    });
   }
 
   double _travel(MediaQueryData media, double height) {
@@ -77,10 +94,14 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
     });
   }
 
-  bool _matches(ServiceInfo service) {
-    final query = _search.text.trim().toLowerCase();
-    if (query.isEmpty) return true;
-    return service.name.toLowerCase().contains(query);
+  Future<void> _choose(ServiceInfo service) async {
+    if (service.id != addCustom.id) {
+      widget.onSelect(service);
+      return;
+    }
+    final path = await widget.pickImage();
+    if (!mounted || path == null) return;
+    widget.onSelect(service, imagePath: path);
   }
 
   @override
@@ -96,8 +117,9 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
     final top = collapsedTop + (expandedTop - collapsedTop) * _t;
     final bottom = bottomInset * (1 - _t);
     final inset = 16 * (1 - _t);
-    final popular = popularServices.where(_matches).toList();
-    final all = allServices.where(_matches).toList();
+    final query = _search.text;
+    final searching = query.trim().isNotEmpty;
+    final all = allServices.where((service) => service.matchesQuery(query));
 
     return Positioned.fill(
       child: Stack(
@@ -131,20 +153,23 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
                         padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
                         sliver: SliverList(
                           delegate: SliverChildListDelegate([
-                            _SearchField(controller: _search),
+                            _SearchField(
+                              controller: _search,
+                              focusNode: _searchFocus,
+                              onTap: _expand,
+                            ),
                             const SizedBox(height: 20),
-                            if (popular.isNotEmpty)
+                            if (!searching) ...[
                               _PopularSection(
-                                services: popular,
-                                onSelect: widget.onSelect,
+                                services: popularServices,
+                                onSelect: _choose,
                               ),
-                            if (popular.isNotEmpty && all.isNotEmpty)
                               const SizedBox(height: 16),
-                            if (all.isNotEmpty)
-                              _AllSection(
-                                services: all,
-                                onSelect: widget.onSelect,
-                              ),
+                            ],
+                            _AllSection(
+                              services: all.toList(),
+                              onSelect: _choose,
+                            ),
                           ]),
                         ),
                       ),
@@ -178,8 +203,14 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
 
 class _SearchField extends StatelessWidget {
   final TextEditingController controller;
+  final FocusNode focusNode;
+  final VoidCallback onTap;
 
-  const _SearchField({required this.controller});
+  const _SearchField({
+    required this.controller,
+    required this.focusNode,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +239,8 @@ class _SearchField extends StatelessWidget {
             child: TextField(
               key: const Key('service-search'),
               controller: controller,
+              focusNode: focusNode,
+              onTap: onTap,
               style: type.labelMd.copyWith(color: colors.contentPrimary),
               cursorColor: colors.contentPrimary,
               textAlignVertical: TextAlignVertical.center,
@@ -227,7 +260,7 @@ class _SearchField extends StatelessWidget {
 
 class _PopularSection extends StatelessWidget {
   final List<ServiceInfo> services;
-  final ValueChanged<ServiceInfo> onSelect;
+  final Future<void> Function(ServiceInfo service) onSelect;
 
   const _PopularSection({required this.services, required this.onSelect});
 
@@ -248,33 +281,39 @@ class _PopularSection extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Row(
-            spacing: 8,
-            children: [
-              for (final service in services)
-                Expanded(
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: GestureDetector(
-                      key: ValueKey('popular-${service.id}'),
-                      onTap: () => onSelect(service),
-                      child: Container(
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: colors.bgPrimary,
-                          borderRadius: BorderRadius.circular(17.4),
-                        ),
-                        child: Image.asset(
-                          service.heroIcon,
-                          fit: BoxFit.contain,
-                          width: double.infinity,
-                          height: double.infinity,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const columns = 4;
+              const gap = 8.0;
+              final tile =
+                  (constraints.maxWidth - gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (final service in services)
+                    SizedBox(
+                      width: tile,
+                      height: tile,
+                      child: GestureDetector(
+                        key: ValueKey('popular-${service.id}'),
+                        onTap: () => onSelect(service),
+                        child: Container(
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: colors.bgPrimary,
+                            borderRadius: BorderRadius.circular(17.4),
+                          ),
+                          child: Image.asset(
+                            service.heroIcon,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              );
+            },
           ),
         ),
       ],
@@ -284,7 +323,7 @@ class _PopularSection extends StatelessWidget {
 
 class _AllSection extends StatelessWidget {
   final List<ServiceInfo> services;
-  final ValueChanged<ServiceInfo> onSelect;
+  final Future<void> Function(ServiceInfo service) onSelect;
 
   const _AllSection({required this.services, required this.onSelect});
 
