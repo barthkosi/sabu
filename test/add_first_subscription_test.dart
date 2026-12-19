@@ -40,10 +40,17 @@ void main() {
       app(const SplashPage(duration: Duration(milliseconds: 20))),
     );
     expect(find.byType(SplashPage), findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
+    final homeTop = tester.getTopLeft(find.text('Sabu')).dx;
     await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Sabu')).dx, homeTop);
     await tester.pumpAndSettle();
+    expect(find.byType(SplashPage), findsOneWidget);
     expect(find.text('No Subscriptions'), findsOneWidget);
     expect(find.text('\$0.00'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Sabu')).dx, homeTop);
   });
 
   testWidgets('adding Netflix from the sheet returns it on the home list', (
@@ -311,7 +318,9 @@ void main() {
           iconAsset: netflix.rowIcon,
         ),
       );
-    await tester.pumpWidget(app(const HomePage(), store: store));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 1)), store: store),
+    );
     await tester.pumpAndSettle();
     expect(find.text('\$9.99'), findsNWidgets(2));
     expect(find.text('15 Aug, 2026'), findsOneWidget);

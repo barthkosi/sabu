@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
@@ -292,13 +294,75 @@ class ServiceRow extends StatefulWidget {
 
 class _ServiceRowState extends State<ServiceRow> {
   var _held = false;
+  Timer? _pressTimer;
+  Timer? _tapTimer;
+  Offset? _origin;
+  int? _pointer;
+
+  bool get _interactive => widget.onTap != null || widget.onLongPress != null;
 
   void _setHeld(bool value) {
-    if ((widget.onTap == null && widget.onLongPress == null) ||
-        _held == value) {
+    if (!_interactive || _held == value) {
       return;
     }
     setState(() => _held = value);
+  }
+
+  void _cancelPress() {
+    _pressTimer?.cancel();
+    _pressTimer = null;
+    _origin = null;
+    _pointer = null;
+    _setHeld(false);
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (!_interactive) return;
+    _tapTimer?.cancel();
+    _origin = event.position;
+    _pointer = event.pointer;
+    _pressTimer?.cancel();
+    _pressTimer = Timer(kPressTimeout, () {
+      if (!mounted) return;
+      _setHeld(true);
+    });
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    final origin = _origin;
+    if (origin == null || event.pointer != _pointer) return;
+    if ((event.position - origin).distance > kTouchSlop) {
+      _cancelPress();
+    }
+  }
+
+  void _onPointerUp(PointerEvent event) {
+    if (event.pointer != _pointer && _pointer != null) return;
+    _pressTimer?.cancel();
+    _pressTimer = null;
+    _origin = null;
+    _pointer = null;
+    if (!_held) return;
+    _setHeld(false);
+  }
+
+  void _onTap() {
+    final onTap = widget.onTap;
+    if (onTap == null) return;
+    _pressTimer?.cancel();
+    _setHeld(true);
+    onTap();
+    _tapTimer?.cancel();
+    _tapTimer = Timer(const Duration(milliseconds: 140), () {
+      if (mounted) _setHeld(false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _pressTimer?.cancel();
+    _tapTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -306,11 +370,12 @@ class _ServiceRowState extends State<ServiceRow> {
     final colors = context.colors;
     final type = context.typography;
     return Listener(
-      onPointerDown: (_) => _setHeld(true),
-      onPointerUp: (_) => _setHeld(false),
-      onPointerCancel: (_) => _setHeld(false),
+      onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _onPointerUp,
+      onPointerCancel: _onPointerUp,
       child: GestureDetector(
-        onTap: widget.onTap,
+        onTap: widget.onTap == null ? null : _onTap,
         onLongPress: widget.onLongPress,
         child: AnimatedScale(
           scale: _held ? 0.92 : 1,

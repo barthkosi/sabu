@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-import '../models/catalog.dart';
 import '../models/subscription.dart';
 
 class StoredState {
@@ -34,12 +33,7 @@ class SubscriptionStorage {
 
   Future<StoredState> load() async {
     if (!await _file.exists()) {
-      final seeded = StoredState(
-        subscriptions: designedSubscriptions(),
-        history: designedHistory(),
-      );
-      await save(seeded);
-      return seeded;
+      return const StoredState(subscriptions: [], history: []);
     }
     final raw = jsonDecode(await _file.readAsString());
     final map = Map<String, Object?>.from(raw as Map);

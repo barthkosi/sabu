@@ -33,6 +33,7 @@ void main() {
       );
       final store = SubscriptionStore();
       await store.attachDisk(storage);
+      store.replaceAll(designedSubscriptions());
       store.add(
         Subscription(
           name: 'Custom Cam',

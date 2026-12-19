@@ -9,6 +9,7 @@ class SubscriptionStore extends ChangeNotifier {
   final List<HistoryEntry> history = [];
   SubscriptionStorage? storage;
   var _nextId = 1;
+  Future<void> _saveChain = Future.value();
 
   Future<void> attachDisk([SubscriptionStorage? next]) async {
     storage = next ?? await SubscriptionStorage.open();
@@ -19,12 +20,11 @@ class SubscriptionStore extends ChangeNotifier {
     history
       ..clear()
       ..addAll(loaded.history);
+    syncPayments(DateTime.now());
     notifyListeners();
   }
 
-  Future<void> persist() async {
-    await _persistImagesThenSave();
-  }
+  Future<void> persist() => _persistImagesThenSave();
 
   String _freshId(String prefix) {
     final id = '$prefix-${DateTime.now().microsecondsSinceEpoch}-$_nextId';
@@ -37,23 +37,21 @@ class SubscriptionStore extends ChangeNotifier {
     return subscription.copyWith(id: _freshId('sub'));
   }
 
-  int _dueDateIndex(Subscription next) {
-    final date = next.billingDate;
+  int _dueDateIndex(Subscription next, DateTime now) {
+    final date = nextDueDate(next, now);
     if (date == null) return items.length;
     for (var i = 0; i < items.length; i++) {
-      final other = items[i].billingDate;
+      final other = nextDueDate(items[i], now);
       if (other == null || date.isBefore(other)) return i;
     }
     return items.length;
   }
 
   void add(Subscription subscription) {
+    final now = DateTime.now();
     final next = _ensureId(subscription);
-    items.insert(_dueDateIndex(next), next);
-    history.insert(
-      0,
-      HistoryEntry.fromSubscription(next, id: _freshId('history')),
-    );
+    items.insert(_dueDateIndex(next, now), next);
+    syncPayments(now);
     notifyListeners();
     unawaited(_persistImagesThenSave());
   }
@@ -69,11 +67,18 @@ class SubscriptionStore extends ChangeNotifier {
     } else {
       _syncHistory();
     }
+    syncPayments(DateTime.now());
     notifyListeners();
     unawaited(_persistImagesThenSave());
   }
 
-  Future<void> _persistImagesThenSave() async {
+  Future<void> _persistImagesThenSave() {
+    final run = _saveChain.then((_) => _writeDisk());
+    _saveChain = run.catchError((_) {});
+    return run;
+  }
+
+  Future<void> _writeDisk() async {
     final disk = storage;
     if (disk == null) return;
     disk.saveSync(StoredState(subscriptions: items, history: history));
@@ -114,15 +119,72 @@ class SubscriptionStore extends ChangeNotifier {
         clearIconFile: current.iconFile == null,
       );
     }
-    for (final item in items) {
-      final exists = history.any((entry) => entry.subscriptionId == item.id);
-      if (!exists) {
-        history.insert(
-          0,
-          HistoryEntry.fromSubscription(item, id: _freshId('history')),
+  }
+
+  void syncPayments(DateTime now) {
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      if (item.id.isEmpty) continue;
+      final passed = passedDueDates(item, now);
+      if (item.timesPaid != passed.length) {
+        items[i] = item.copyWith(timesPaid: passed.length);
+        changed = true;
+      }
+      for (final due in passed) {
+        final stableId = paymentHistoryId(item.id, due);
+        final index = history.indexWhere(
+          (entry) =>
+              entry.subscriptionId == item.id && sameDay(entry.date, due),
         );
+        if (index >= 0) {
+          if (history[index].id != stableId) {
+            final current = history[index];
+            history[index] = HistoryEntry(
+              id: stableId,
+              subscriptionId: current.subscriptionId,
+              name: current.name,
+              price: current.price,
+              currencyCode: current.currencyCode,
+              cycle: current.cycle,
+              date: current.date,
+              startDate: current.startDate,
+              iconAsset: current.iconAsset,
+              iconFile: current.iconFile,
+              iconFit: current.iconFit,
+              category: current.category,
+              freeTrial: current.freeTrial,
+              timesPaid: current.timesPaid,
+            );
+            changed = true;
+          }
+          continue;
+        }
+        history.add(
+          HistoryEntry.fromSubscription(
+            items[i],
+            id: stableId,
+            date: due,
+          ),
+        );
+        changed = true;
       }
     }
+    final live = {for (final item in items) item.id: item};
+    final before = history.length;
+    history.removeWhere((entry) {
+      final item = live[entry.subscriptionId];
+      if (item == null) return false;
+      return !passedDueDates(
+        item,
+        now,
+      ).any((due) => sameDay(due, entry.date));
+    });
+    if (history.length != before) changed = true;
+    if (!changed) return;
+    _syncHistory();
+    notifyListeners();
+    unawaited(_persistImagesThenSave());
   }
 
   Subscription? subscriptionById(String id) {
