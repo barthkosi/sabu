@@ -12,6 +12,7 @@ class AppButton extends StatelessWidget {
   final Widget? icon;
   final AppButtonVariant variant;
   final AppButtonWidth width;
+  final bool showLabel;
 
   const AppButton({
     super.key,
@@ -20,6 +21,7 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.variant = AppButtonVariant.primary,
     this.width = AppButtonWidth.hug,
+    this.showLabel = true,
   });
 
   @override
@@ -30,7 +32,10 @@ class AppButton extends StatelessWidget {
     final (Color background, Color content) = switch (variant) {
       AppButtonVariant.primary => (colors.bgInverse, colors.contentInverse),
       AppButtonVariant.secondary => (colors.bgTertiary, colors.contentPrimary),
-      AppButtonVariant.destructive => (colors.bgDestructive, colors.contentPrimary),
+      AppButtonVariant.destructive => (
+        colors.bgDestructive,
+        colors.contentPrimary,
+      ),
     };
 
     return GestureDetector(
@@ -38,19 +43,24 @@ class AppButton extends StatelessWidget {
       child: Container(
         height: 44,
         width: width == AppButtonWidth.fill ? double.infinity : null,
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: 24,
+          vertical: showLabel ? 12 : 10,
+        ),
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
-          mainAxisSize: width == AppButtonWidth.fill ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisSize: width == AppButtonWidth.fill
+              ? MainAxisSize.max
+              : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 8,
+          spacing: icon != null && showLabel ? 8 : 0,
           children: [
-            if (icon != null)
-              SizedBox(width: 24, height: 24, child: icon),
-            Text(label, style: type.labelMd.copyWith(color: content)),
+            if (icon != null) SizedBox(width: 24, height: 24, child: icon),
+            if (showLabel)
+              Text(label, style: type.labelMd.copyWith(color: content)),
           ],
         ),
       ),

@@ -1,168 +1,366 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../models/catalog.dart';
+import '../models/subscription.dart';
+import '../state/subscription_scope.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
-import '../widgets/icon_button_base.dart';
+import '../theme/system_overlay.dart';
+import '../widgets/add_service_sheet.dart';
 import '../widgets/app_button.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../widgets/icon_button_base.dart';
+import '../widgets/sheet_chrome.dart';
+import '../widgets/subscription_form_sheet.dart';
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+class HomePage extends StatefulWidget {
+  final bool openAddSheet;
+  final bool expandAddSheet;
+  final ServiceInfo? openService;
+  final FormSeed seed;
+
+  const HomePage({
+    super.key,
+    this.openAddSheet = false,
+    this.expandAddSheet = false,
+    this.openService,
+    this.seed = const FormSeed(),
+  });
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late bool _addOpen;
+  ServiceInfo? _service;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.openService;
+    _addOpen = widget.openAddSheet && widget.openService == null;
+  }
+
+  void _openAdd() {
+    setState(() {
+      _service = null;
+      _addOpen = true;
+    });
+  }
+
+  void _closeAdd() {
+    setState(() => _addOpen = false);
+  }
+
+  void _openService(ServiceInfo service) {
+    setState(() {
+      _service = service;
+      _addOpen = false;
+    });
+  }
+
+  void _closeForm() {
+    setState(() {
+      _service = null;
+      _addOpen = true;
+    });
+  }
+
+  void _save(Subscription subscription) {
+    SubscriptionScope.of(context).add(subscription);
+    setState(() {
+      _service = null;
+      _addOpen = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final type = context.typography;
     final colors = context.colors;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final type = context.typography;
+    final store = SubscriptionScope.of(context);
+    final subscriptions = store.items;
+    final countLabel = subscriptions.isEmpty
+        ? 'Subscriptions'
+        : 'Subscriptions - ${subscriptions.length}';
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemStatusBarContrastEnforced: false,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.light,
-        systemNavigationBarContrastEnforced: false,
-      ),
-      child: Scaffold(
-        backgroundColor: colors.bgPrimary,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Custom app bar
-            Container(
-              color: colors.bgPrimary,
-              padding: const EdgeInsets.only(top: 12, left: 16, right: 16, bottom: 8),
-              child: SafeArea(
-                bottom: false,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return PopScope(
+      canPop: !_addOpen && _service == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        setState(() {
+          if (_service != null) {
+            _service = null;
+            _addOpen = true;
+          } else {
+            _addOpen = false;
+          }
+        });
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: systemOverlay,
+        child: Scaffold(
+          backgroundColor: colors.bgPrimary,
+          resizeToAvoidBottomInset: false,
+          body: Stack(
+            children: [
+              Opacity(
+                opacity: _addOpen || _service != null ? 0.5 : 1,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Sabu', style: type.h1),
-                    Row(
-                      spacing: 8,
-                      children: [
-                        IconButtonBase(
-                          onTap: () {},
-                          svgAsset: 'assets/icons/history.svg',
-                          backgroundColor: colors.bgSecondary,
-                          iconColor: colors.contentPrimary,
-                        ),
-                        IconButtonBase(
-                          onTap: () {},
-                          svgAsset: 'assets/icons/settings.svg',
-                          backgroundColor: colors.bgSecondary,
-                          iconColor: colors.contentPrimary,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Scrollable content
-            Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
-                  child: Column(
-                    spacing: 20,
-                    children: [
-                      // Page content goes here
-                      Container(
-                        padding: const EdgeInsets.only(top: 12, bottom: 32),
-                        width: double.infinity,   
-                        alignment: Alignment.center,                     
-                        child: Column(
-                          spacing: 8,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                              decoration: BoxDecoration(
-                                color: colors.bgSecondary,
-                                borderRadius: BorderRadius.circular(99),
+                    ColoredBox(
+                      color: colors.bgPrimary,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 240,
+                                ),
+                                child: Text(
+                                  'Sabu',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.h1,
+                                ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 4,
-                                children: [
-                                    Text('Due this Week', style: type.labelMd.copyWith(color: colors.contentPrimary)),
-                                    SvgPicture.asset(
-                                     'assets/icons/chevron-down.svg', // Path to your SVG asset
-                                      width: 20,
-                                      height: 20,
-                                      colorFilter: ColorFilter.mode(colors.contentPrimary, BlendMode.srcIn),
-                                        ),                                  
-                                 ]
+                              Expanded(
+                                child: Row(
+                                  spacing: 8,
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    IconButtonBase(
+                                      onTap: () {},
+                                      svgAsset: 'assets/icons/history.svg',
+                                      backgroundColor: colors.bgSecondary,
+                                      iconColor: colors.contentPrimary,
+                                    ),
+                                    IconButtonBase(
+                                      onTap: () {},
+                                      svgAsset: 'assets/icons/settings.svg',
+                                      backgroundColor: colors.bgSecondary,
+                                      iconColor: colors.contentPrimary,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Text('\$223.45', style: type.display.copyWith(letterSpacing: -5.0)),
-                            
-                          ],
-                        )
+                            ],
+                          ),
+                        ),
                       ),
-                      SizedBox(
-                        width: double.infinity,
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
                         child: Column(
-                          spacing: 16,
+                          spacing: 20,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              child: Row(
-                                spacing: 4,
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 12,
+                                bottom: 32,
+                              ),
+                              child: Column(
+                                spacing: 8,
                                 children: [
-                                  Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
-                                  Text('Sort', style: type.labelSm.copyWith(color: colors.contentPrimary)),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.bgSecondary,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 4,
+                                      children: [
+                                        Text(
+                                          'Due This Week',
+                                          style: type.labelMd.copyWith(
+                                            color: colors.contentPrimary,
+                                          ),
+                                        ),
+                                        SvgPicture.asset(
+                                          'assets/icons/chevron-down.svg',
+                                          width: 20,
+                                          height: 20,
+                                          colorFilter: ColorFilter.mode(
+                                            colors.contentPrimary,
+                                            BlendMode.srcIn,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    formatMoney(store.dueTotal),
+                                    textAlign: TextAlign.center,
+                                    style: type.display.copyWith(
+                                      height: 76.8 / 64,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                             Column(
-                              spacing: 8,
+                              spacing: 16,
                               children: [
-                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
-                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
-                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 8,
+                                    right: 12,
+                                  ),
+                                  child: Row(
+                                    spacing: 8,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          countLabel,
+                                          style: type.labelLg.copyWith(
+                                            color: colors.contentPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      Row(
+                                        spacing: 2,
+                                        children: [
+                                          SvgPicture.asset(
+                                            'assets/icons/sort.svg',
+                                            width: 16,
+                                            height: 16,
+                                            colorFilter: ColorFilter.mode(
+                                              colors.contentPrimary,
+                                              BlendMode.srcIn,
+                                            ),
+                                          ),
+                                          Text(
+                                            'Sort',
+                                            style: type.labelSm.copyWith(
+                                              color: colors.contentPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (subscriptions.isEmpty)
+                                  SizedBox(
+                                    height: 240,
+                                    width: double.infinity,
+                                    child: Center(
+                                      child: Text(
+                                        'No Subscriptions',
+                                        textAlign: TextAlign.center,
+                                        style: type.labelMd.copyWith(
+                                          color: colors.contentPrimary
+                                              .withValues(alpha: 0.8),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Column(
+                                    spacing: 8,
+                                    children: [
+                                      for (final item in subscriptions)
+                                        ServiceRow(
+                                          name: item.name,
+                                          iconAsset: item.iconAsset,
+                                          iconFit: item.iconFit,
+                                          date: item.billingDate == null
+                                              ? null
+                                              : formatListDate(
+                                                  item.billingDate!,
+                                                ),
+                                          price: formatMoney(item.price),
+                                          cycle: item.cycle,
+                                        ),
+                                    ],
+                                  ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      Column(
-                        spacing: 12,
-                        children: [
-                          AppButton(
-                            label: 'Primary',
-                            variant: AppButtonVariant.primary,
-                            width: AppButtonWidth.fill,
-                            onTap: () {},
-                          ),
-                          AppButton(
-                            label: 'Secondary',
-                            variant: AppButtonVariant.secondary,
-                            width: AppButtonWidth.fill,
-                            onTap: () {},
-                          ),
-                          AppButton(
-                            label: 'Destructive',
-                            variant: AppButtonVariant.destructive,
-                            width: AppButtonWidth.fill,
-                            onTap: () {},
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              if (!_addOpen && _service == null)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: _AddButton(onTap: _openAdd),
+                ),
+              if (_addOpen)
+                AddServiceSheet(
+                  initialExpanded: widget.expandAddSheet,
+                  onSelect: _openService,
+                  onDismiss: _closeAdd,
+                ),
+              if (_service != null)
+                SubscriptionFormSheet(
+                  service: _service!,
+                  seed: widget.seed,
+                  onBack: _closeForm,
+                  onContinue: _save,
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+class _AddButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _AddButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final bottom = MediaQuery.viewPaddingOf(context).bottom + 2;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [colors.bgPrimary.withValues(alpha: 0), colors.bgPrimary],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: AppButton(
+            key: const Key('add-fab'),
+            label: '',
+            showLabel: false,
+            icon: SvgPicture.asset(
+              'assets/icons/plus-lg.svg',
+              width: 24,
+              height: 24,
+              colorFilter: ColorFilter.mode(
+                colors.contentInverse,
+                BlendMode.srcIn,
+              ),
+            ),
+            onTap: onTap,
+          ),
+        ),
+      ),
+    );
+  }
+}

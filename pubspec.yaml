@@ -23,6 +23,8 @@ flutter:
   assets:
     - assets/icons/
     - assets/icons/settings.svg
+    - assets/wordmark/
+    - assets/services/
 
   fonts:
     - family: Inter

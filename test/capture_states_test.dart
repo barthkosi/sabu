@@ -1,0 +1,158 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sabu/models/catalog.dart';
+import 'package:sabu/models/subscription.dart';
+import 'package:sabu/pages/home.dart';
+import 'package:sabu/pages/splash_page.dart';
+import 'package:sabu/state/subscription_scope.dart';
+import 'package:sabu/theme/app_theme.dart';
+import 'package:sabu/widgets/subscription_form_sheet.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const outDir = '/tmp/sabu-shots';
+
+  Future<void> usePhone(WidgetTester tester) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(402 * 3, 874 * 3);
+    const padding = FakeViewPadding(top: 62 * 3, bottom: 34 * 3);
+    tester.view.padding = padding;
+    tester.view.viewPadding = padding;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+  }
+
+  Widget frame(Widget home, {SubscriptionStore? store}) {
+    return RepaintBoundary(
+      key: const Key('shot'),
+      child: SubscriptionScope(
+        store: store ?? SubscriptionStore(),
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: ThemeMode.light,
+          home: home,
+        ),
+      ),
+    );
+  }
+
+  Future<void> shoot(WidgetTester tester, String name) async {
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const Key('shot')),
+      );
+      final image = await boundary.toImage(pixelRatio: 1);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      final file = File('$outDir/$name.png');
+      await file.parent.create(recursive: true);
+      await file.writeAsBytes(bytes!.buffer.asUint8List());
+    });
+  }
+
+  Future<void> loadFonts() async {
+    final sans = FontLoader('GoogleSans')
+      ..addFont(rootBundle.load('assets/fonts/GoogleSansFlex_24pt-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/GoogleSansFlex_24pt-Medium.ttf'));
+    await sans.load();
+    final inter = FontLoader('Inter')
+      ..addFont(rootBundle.load('assets/fonts/InterVariable.ttf'));
+    await inter.load();
+  }
+
+  testWidgets('capture designed states', (tester) async {
+    await usePhone(tester);
+    await tester.runAsync(loadFonts);
+
+    await tester.pumpWidget(
+      frame(const SplashPage(key: Key('splash'), duration: Duration(days: 1))),
+    );
+    await tester.pump();
+    await shoot(tester, 'splash');
+
+    await tester.pumpWidget(frame(const HomePage(key: Key('empty'))));
+    await shoot(tester, 'empty-home');
+
+    await tester.pumpWidget(
+      frame(const HomePage(key: Key('collapsed'), openAddSheet: true)),
+    );
+    await shoot(tester, 'add-collapsed');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(
+          key: Key('expanded'),
+          openAddSheet: true,
+          expandAddSheet: true,
+        ),
+      ),
+    );
+    await shoot(tester, 'add-expanded');
+
+    await tester.pumpWidget(
+      frame(HomePage(key: const Key('form-empty'), openService: netflix)),
+    );
+    await shoot(tester, 'form-empty');
+
+    await tester.pumpWidget(
+      frame(
+        HomePage(
+          key: const Key('form-filled'),
+          openService: netflix,
+          seed: FormSeed(
+            price: '9.99',
+            category: 'Entertainment',
+            startDate: DateTime(2026, 9, 15),
+          ),
+        ),
+      ),
+    );
+    await shoot(tester, 'form-filled');
+
+    await tester.pumpWidget(
+      frame(
+        HomePage(
+          key: const Key('form-trial'),
+          openService: netflix,
+          seed: FormSeed(
+            price: '',
+            startDate: DateTime(2026, 9, 24),
+            freeTrial: true,
+            reminder: true,
+          ),
+        ),
+      ),
+    );
+    await shoot(tester, 'form-trial');
+
+    final store = SubscriptionStore()
+      ..add(
+        Subscription(
+          name: 'Netflix',
+          price: 9.99,
+          currencyCode: 'USD',
+          cycle: 'Monthly',
+          billingDate: DateTime(2026, 8, 15),
+          iconAsset: netflix.rowIcon,
+        ),
+      );
+    await tester.pumpWidget(
+      frame(const HomePage(key: Key('home-one')), store: store),
+    );
+    await shoot(tester, 'home-one');
+  });
+}
