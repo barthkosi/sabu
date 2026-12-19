@@ -474,6 +474,7 @@ class _HistoryPageState extends State<HistoryPage> {
                 AppSheet(
                   key: _sheetKey,
                   onDismiss: _onSheetDismiss,
+                  showHandle: _deleteId == null,
                   child: sheetChild,
                 ),
             ],

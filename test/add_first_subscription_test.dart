@@ -68,6 +68,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('popular-netflix')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add-sheet')), findsOneWidget);
+    expect(find.byKey(const Key('sheet-handle')), findsNothing);
+    expect(find.text('Popular'), findsNothing);
     expect(find.text('Netflix'), findsOneWidget);
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.text('Price'), findsOneWidget);
@@ -172,6 +175,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('service-x')), findsOneWidget);
     expect(find.text('Popular'), findsNothing);
+  });
+
+  testWidgets('picking a service swaps the add sheet and fits the form', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      app(const HomePage(openAddSheet: true, expandAddSheet: true)),
+    );
+    await tester.pumpAndSettle();
+
+    final expandedTop = tester
+        .getTopLeft(find.byKey(const Key('add-sheet')))
+        .dy;
+    final expandedHeight = tester
+        .getSize(find.byKey(const Key('add-sheet')))
+        .height;
+    expect(expandedTop, lessThan(120));
+
+    await tester.tap(find.byKey(const ValueKey('popular-netflix')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('add-sheet')), findsOneWidget);
+    expect(find.byKey(const Key('sheet-handle')), findsNothing);
+    expect(find.text('Popular'), findsNothing);
+    expect(find.text('Free Trial?'), findsOneWidget);
+    expect(find.byKey(const Key('add-sheet-handle')), findsOneWidget);
+
+    final formTop = tester.getTopLeft(find.byKey(const Key('add-sheet'))).dy;
+    final formHeight = tester
+        .getSize(find.byKey(const Key('add-sheet')))
+        .height;
+    expect(formTop, greaterThan(expandedTop + 40));
+    expect(formHeight, lessThan(expandedHeight - 40));
+
+    await tester.tap(find.byKey(const Key('form-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Popular'), findsOneWidget);
+    expect(find.byKey(const Key('add-sheet')), findsOneWidget);
   });
 
   testWidgets('add custom opens the gallery before the form', (tester) async {
