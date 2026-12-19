@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../models/catalog.dart';
 import '../models/subscription.dart';
+import '../pages/history_page.dart';
 import '../services/gallery_image.dart';
 import '../state/subscription_scope.dart';
 import '../theme/app_colors.dart';
@@ -12,6 +13,7 @@ import '../widgets/add_service_sheet.dart';
 import '../widgets/app_button.dart';
 import '../widgets/icon_button_base.dart';
 import '../widgets/sheet_chrome.dart';
+import '../widgets/sort_menu.dart';
 import '../widgets/subscription_detail_sheets.dart';
 import '../widgets/subscription_form_sheet.dart';
 
@@ -27,6 +29,9 @@ class HomePage extends StatefulWidget {
   final Subscription? confirmDraft;
   final int? deleteIndex;
   final String? initialToast;
+  final bool sortMenuOpen;
+  final SubscriptionSort initialSort;
+  final DateTime Function() now;
 
   const HomePage({
     super.key,
@@ -41,6 +46,9 @@ class HomePage extends StatefulWidget {
     this.confirmDraft,
     this.deleteIndex,
     this.initialToast,
+    this.sortMenuOpen = false,
+    this.initialSort = SubscriptionSort.none,
+    this.now = DateTime.now,
   });
 
   @override
@@ -59,7 +67,11 @@ class _HomePageState extends State<HomePage> {
   int? _deleteIndex;
   String? _toast;
   List<Subscription>? _undo;
+  List<HistoryEntry>? _undoHistory;
   var _opened = false;
+  late bool _sortMenuOpen;
+  late SubscriptionSort _sort;
+  final _sortKey = GlobalKey();
 
   bool get _sheetOpen =>
       _addOpen ||
@@ -75,6 +87,8 @@ class _HomePageState extends State<HomePage> {
     _addOpen = widget.openAddSheet && widget.openService == null;
     _deleteIndex = widget.deleteIndex;
     _toast = widget.initialToast;
+    _sortMenuOpen = widget.sortMenuOpen;
+    _sort = widget.initialSort;
     _viewIndex =
         widget.editOpen || widget.confirmOpen || widget.deleteIndex != null
         ? null
@@ -197,12 +211,17 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     final current = SubscriptionScope.of(context).items[_editingIndex!];
-    if (editsBetween(current, subscription).isEmpty) {
+    final drafted = subscription.copyWith(
+      id: current.id,
+      startDate: current.startDate,
+      timesPaid: current.timesPaid,
+    );
+    if (editsBetween(current, drafted).isEmpty) {
       _backFromEdit();
       return;
     }
     setState(() {
-      _draft = subscription;
+      _draft = drafted;
       _confirming = true;
       _service = null;
     });
@@ -228,6 +247,7 @@ class _HomePageState extends State<HomePage> {
     if (index == null || draft == null) return;
     final store = SubscriptionScope.of(context);
     final previous = List<Subscription>.of(store.items);
+    final previousHistory = List<HistoryEntry>.of(store.history);
     final next = List<Subscription>.of(store.items);
     next[index] = draft;
     store.replaceAll(next);
@@ -239,6 +259,7 @@ class _HomePageState extends State<HomePage> {
       _draft = null;
       _toast = 'Edits saved';
       _undo = previous;
+      _undoHistory = previousHistory;
     });
   }
 
@@ -247,6 +268,7 @@ class _HomePageState extends State<HomePage> {
     if (index == null) return;
     final store = SubscriptionScope.of(context);
     final previous = List<Subscription>.of(store.items);
+    final previousHistory = List<HistoryEntry>.of(store.history);
     final next = List<Subscription>.of(store.items)..removeAt(index);
     store.replaceAll(next);
     setState(() {
@@ -258,6 +280,7 @@ class _HomePageState extends State<HomePage> {
       _draft = null;
       _toast = 'Subscription deleted';
       _undo = previous;
+      _undoHistory = previousHistory;
     });
   }
 
@@ -267,9 +290,12 @@ class _HomePageState extends State<HomePage> {
       setState(() => _toast = null);
       return;
     }
-    SubscriptionScope.of(context).replaceAll(previous);
+    SubscriptionScope.of(
+      context,
+    ).replaceAll(previous, nextHistory: _undoHistory);
     setState(() {
       _undo = null;
+      _undoHistory = null;
       _toast = null;
       _viewIndex = null;
       _editingIndex = null;
@@ -286,12 +312,13 @@ class _HomePageState extends State<HomePage> {
     final type = context.typography;
     final store = SubscriptionScope.of(context);
     final subscriptions = store.items;
+    final visible = sortedIndexes(subscriptions, _sort);
     final countLabel = subscriptions.isEmpty
         ? 'Subscriptions'
         : 'Subscriptions - ${subscriptions.length}';
 
     return PopScope(
-      canPop: !_sheetOpen,
+      canPop: !_sheetOpen && !_sortMenuOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_confirming) {
@@ -304,6 +331,8 @@ class _HomePageState extends State<HomePage> {
           _closeForm();
         } else if (_viewIndex != null) {
           setState(() => _viewIndex = null);
+        } else if (_sortMenuOpen) {
+          setState(() => _sortMenuOpen = false);
         } else {
           setState(() => _addOpen = false);
         }
@@ -346,7 +375,18 @@ class _HomePageState extends State<HomePage> {
                                   mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
                                     IconButtonBase(
-                                      onTap: () {},
+                                      key: const Key('history-button'),
+                                      onTap: () {
+                                        Navigator.of(context).push(
+                                          PageRouteBuilder<void>(
+                                            pageBuilder: (_, _, _) =>
+                                                HistoryPage(now: widget.now),
+                                            transitionDuration: Duration.zero,
+                                            reverseTransitionDuration:
+                                                Duration.zero,
+                                          ),
+                                        );
+                                      },
                                       svgAsset: 'assets/icons/history.svg',
                                       backgroundColor: colors.bgSecondary,
                                       iconColor: colors.contentPrimary,
@@ -439,25 +479,36 @@ class _HomePageState extends State<HomePage> {
                                           ),
                                         ),
                                       ),
-                                      Row(
-                                        spacing: 2,
-                                        children: [
-                                          SvgPicture.asset(
-                                            'assets/icons/sort.svg',
-                                            width: 16,
-                                            height: 16,
-                                            colorFilter: ColorFilter.mode(
-                                              colors.contentPrimary,
-                                              BlendMode.srcIn,
-                                            ),
+                                      GestureDetector(
+                                        key: const Key('sort-button'),
+                                        onTap: () => setState(
+                                          () => _sortMenuOpen = !_sortMenuOpen,
+                                        ),
+                                        behavior: HitTestBehavior.opaque,
+                                        child: Opacity(
+                                          key: _sortKey,
+                                          opacity: _sortMenuOpen ? 0.6 : 1,
+                                          child: Row(
+                                            spacing: 2,
+                                            children: [
+                                              SvgPicture.asset(
+                                                'assets/icons/sort.svg',
+                                                width: 16,
+                                                height: 16,
+                                                colorFilter: ColorFilter.mode(
+                                                  colors.contentPrimary,
+                                                  BlendMode.srcIn,
+                                                ),
+                                              ),
+                                              Text(
+                                                sortLabel(_sort),
+                                                style: type.labelSm.copyWith(
+                                                  color: colors.contentPrimary,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          Text(
-                                            'Sort',
-                                            style: type.labelSm.copyWith(
-                                              color: colors.contentPrimary,
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -481,11 +532,7 @@ class _HomePageState extends State<HomePage> {
                                   Column(
                                     spacing: 8,
                                     children: [
-                                      for (
-                                        var index = 0;
-                                        index < subscriptions.length;
-                                        index++
-                                      )
+                                      for (final index in visible)
                                         ServiceRow(
                                           key: ValueKey('subscription-$index'),
                                           name: subscriptions[index].name,
@@ -528,6 +575,24 @@ class _HomePageState extends State<HomePage> {
                   right: 0,
                   bottom: 0,
                   child: _AddButton(onTap: _openAdd),
+                ),
+              if (_sortMenuOpen)
+                Positioned.fill(
+                  child: GestureDetector(
+                    onTap: () => setState(() => _sortMenuOpen = false),
+                    behavior: HitTestBehavior.opaque,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              if (_sortMenuOpen)
+                _SortMenuAnchor(
+                  sortKey: _sortKey,
+                  onSelect: (sort) {
+                    setState(() {
+                      _sort = sort;
+                      _sortMenuOpen = false;
+                    });
+                  },
                 ),
               if (_addOpen)
                 AddServiceSheet(
@@ -589,6 +654,41 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SortMenuAnchor extends StatefulWidget {
+  final GlobalKey sortKey;
+  final ValueChanged<SubscriptionSort> onSelect;
+
+  const _SortMenuAnchor({required this.sortKey, required this.onSelect});
+
+  @override
+  State<_SortMenuAnchor> createState() => _SortMenuAnchorState();
+}
+
+class _SortMenuAnchorState extends State<_SortMenuAnchor> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final box = widget.sortKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      return const SizedBox.shrink();
+    }
+    final origin = box.localToGlobal(Offset.zero);
+    final width = MediaQuery.sizeOf(context).width;
+    return Positioned(
+      top: origin.dy + box.size.height + 4,
+      right: width - origin.dx - box.size.width - 4,
+      child: SortMenu(onSelect: widget.onSelect),
     );
   }
 }

@@ -162,6 +162,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
         currencyCode: _currency,
         cycle: _cycle,
         billingDate: _startDate,
+        startDate: _startDate,
         iconAsset: widget.service.rowIcon,
         iconFile: widget.imagePath,
         iconFit: widget.service.rowFit,
