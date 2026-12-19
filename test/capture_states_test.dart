@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabu/models/catalog.dart';
 import 'package:sabu/models/subscription.dart';
+import 'package:sabu/pages/history_page.dart';
 import 'package:sabu/pages/home.dart';
 import 'package:sabu/pages/splash_page.dart';
 import 'package:sabu/state/subscription_scope.dart';
@@ -47,8 +48,16 @@ void main() {
     );
   }
 
-  Future<void> shoot(WidgetTester tester, String name) async {
-    await tester.pumpAndSettle();
+  Future<void> shoot(
+    WidgetTester tester,
+    String name, {
+    bool settle = true,
+  }) async {
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
@@ -161,6 +170,7 @@ void main() {
     await tester.pumpWidget(
       frame(const HomePage(key: Key('search-focus'), openAddSheet: true)),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('service-search')));
     await tester.pumpAndSettle();
     await shoot(tester, 'search-focused');
@@ -175,6 +185,7 @@ void main() {
     await tester.pumpWidget(
       frame(HomePage(key: const Key('dropdown'), openService: netflix)),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('category-field')));
     await tester.pumpAndSettle();
     await shoot(tester, 'dropdown-category');
@@ -265,7 +276,7 @@ void main() {
         store: SubscriptionStore()..replaceAll(savedItems),
       ),
     );
-    await shoot(tester, 'edits-saved');
+    await shoot(tester, 'edits-saved', settle: false);
 
     final deletedItems = designedSubscriptions()..removeAt(2);
     await tester.pumpWidget(
@@ -277,7 +288,7 @@ void main() {
         store: SubscriptionStore()..replaceAll(deletedItems),
       ),
     );
-    await shoot(tester, 'deleted');
+    await shoot(tester, 'deleted', settle: false);
 
     await tester.pumpWidget(
       frame(
@@ -286,5 +297,94 @@ void main() {
       ),
     );
     await shoot(tester, 'delete');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('sort-home')),
+        store: SubscriptionStore()..replaceAll(designedSubscriptions()),
+      ),
+    );
+    await shoot(tester, 'sort-home');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(key: Key('sort-menu'), sortMenuOpen: true),
+        store: SubscriptionStore()..replaceAll(designedSubscriptions()),
+      ),
+    );
+    await shoot(tester, 'sort-menu');
+
+    await tester.pumpWidget(
+      frame(
+        const HomePage(
+          key: Key('sort-alpha'),
+          initialSort: SubscriptionSort.alphabetical,
+        ),
+        store: SubscriptionStore()..replaceAll(designedSubscriptions()),
+      ),
+    );
+    await shoot(tester, 'sort-alpha');
+
+    DateTime frozenNow() => DateTime(2026, 8, 19);
+
+    await tester.pumpWidget(
+      frame(
+        HomePage(key: const Key('history-home'), now: frozenNow),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-home');
+
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(key: const Key('history-list'), now: frozenNow),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-list');
+
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(
+          key: const Key('history-details'),
+          now: frozenNow,
+          openEntryId: 'history-netflix',
+        ),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-details');
+
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(
+          key: const Key('history-edit'),
+          now: frozenNow,
+          openEntryId: 'history-netflix',
+          editOpen: true,
+        ),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-edit');
+
+    final inactive = designedSubscriptions()
+      ..removeWhere((item) => item.id == 'netflix');
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(
+          key: const Key('history-details-inactive'),
+          now: frozenNow,
+          openEntryId: 'history-netflix',
+        ),
+        store: SubscriptionStore()
+          ..replaceAll(inactive, nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-details-inactive');
   });
 }

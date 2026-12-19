@@ -1,30 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'models/catalog.dart';
 import 'pages/splash_page.dart';
 import 'state/subscription_scope.dart';
 import 'theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  runApp(const MainApp());
+  final store = SubscriptionStore();
+  await store.attachDisk();
+  runApp(MainApp(store: store));
 }
 
-class MainApp extends StatefulWidget {
-  const MainApp({super.key});
+class MainApp extends StatelessWidget {
+  final SubscriptionStore store;
 
-  @override
-  State<MainApp> createState() => _MainAppState();
-}
-
-class _MainAppState extends State<MainApp> {
-  final _store = SubscriptionStore()..replaceAll(designedSubscriptions());
+  const MainApp({super.key, required this.store});
 
   @override
   Widget build(BuildContext context) {
     return SubscriptionScope(
-      store: _store,
+      store: store,
       child: MaterialApp(
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,

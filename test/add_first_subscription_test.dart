@@ -55,7 +55,7 @@ void main() {
 
     expect(find.text('Due This Week'), findsOneWidget);
     expect(find.text('Subscriptions'), findsOneWidget);
-    expect(find.text('Sort'), findsOneWidget);
+    expect(find.text('Due Date'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('add-fab')));
     await tester.pumpAndSettle();
@@ -68,6 +68,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('popular-netflix')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('add-sheet')), findsOneWidget);
+    expect(find.byKey(const Key('sheet-handle')), findsNothing);
+    expect(find.text('Popular'), findsNothing);
     expect(find.text('Netflix'), findsOneWidget);
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.text('Price'), findsOneWidget);
@@ -165,16 +168,73 @@ void main() {
     expect(find.text('Popular'), findsNothing);
     expect(find.byKey(const ValueKey('popular-prime')), findsNothing);
     expect(find.text('Amazon Prime Video'), findsOneWidget);
+    expect(find.text('Add Custom'), findsOneWidget);
     expect(find.text('ChatGPT'), findsNothing);
-    expect(find.text('Netflix'), findsNothing);
+    expect(find.byKey(const ValueKey('service-netflix')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('service-search')), 'Netflix');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('service-netflix')), findsOneWidget);
+    expect(find.byKey(const ValueKey('service-nextflix')), findsNothing);
+    expect(find.text('Add Custom'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('service-search')),
+      'no-such-service',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Add Custom'), findsOneWidget);
+    expect(find.byKey(const ValueKey('service-netflix')), findsNothing);
 
     await tester.enterText(find.byKey(const Key('service-search')), 'x');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('service-x')), findsOneWidget);
+    expect(find.text('Add Custom'), findsOneWidget);
     expect(find.text('Popular'), findsNothing);
   });
 
-  testWidgets('add custom opens the gallery before the form', (tester) async {
+  testWidgets('picking a service swaps the add sheet and fits the form', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      app(const HomePage(openAddSheet: true, expandAddSheet: true)),
+    );
+    await tester.pumpAndSettle();
+
+    final expandedTop = tester
+        .getTopLeft(find.byKey(const Key('add-sheet')))
+        .dy;
+    final expandedHeight = tester
+        .getSize(find.byKey(const Key('add-sheet')))
+        .height;
+    expect(expandedTop, lessThan(120));
+
+    await tester.tap(find.byKey(const ValueKey('popular-netflix')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('add-sheet')), findsOneWidget);
+    expect(find.byKey(const Key('sheet-handle')), findsNothing);
+    expect(find.text('Popular'), findsNothing);
+    expect(find.text('Free Trial?'), findsOneWidget);
+    expect(find.byKey(const Key('add-sheet-handle')), findsOneWidget);
+
+    final formTop = tester.getTopLeft(find.byKey(const Key('add-sheet'))).dy;
+    final formHeight = tester
+        .getSize(find.byKey(const Key('add-sheet')))
+        .height;
+    expect(formTop, greaterThan(expandedTop + 40));
+    expect(formHeight, lessThan(expandedHeight - 40));
+
+    await tester.tap(find.byKey(const Key('form-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Popular'), findsOneWidget);
+    expect(find.byKey(const Key('add-sheet')), findsOneWidget);
+  });
+
+  testWidgets('add custom opens the form and the icon opens the gallery', (
+    tester,
+  ) async {
     await usePhone(tester);
     var calls = 0;
     await tester.pumpWidget(
@@ -191,9 +251,49 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('service-add-custom')));
     await tester.pumpAndSettle();
+    expect(calls, 0);
+    expect(find.text('Add Custom'), findsOneWidget);
+    expect(find.byKey(const Key('custom-plus')), findsOneWidget);
+    expect(find.text('Free Trial?'), findsOneWidget);
+    expect(find.text('Popular'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('custom-icon')));
+    await tester.pumpAndSettle();
     expect(calls, 1);
-    expect(find.text('Free Trial?'), findsNothing);
-    expect(find.text('Popular'), findsOneWidget);
+    expect(find.text('Free Trial?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('custom-icon')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+
+    await tester.tap(find.byKey(const Key('custom-name')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('custom-name-field')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('custom-name-field')),
+      'Studio Pass',
+    );
+    await tester.pump();
+    expect(find.text('Studio Pass'), findsOneWidget);
+  });
+
+  testWidgets('add custom uses the search text as the name', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      app(const HomePage(openAddSheet: true, expandAddSheet: true)),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('service-search')), 'Grokbots');
+    await tester.pumpAndSettle();
+    expect(find.text('Add Custom'), findsOneWidget);
+    expect(find.byKey(const ValueKey('service-netflix')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('service-add-custom')));
+    await tester.pumpAndSettle();
+    expect(find.text('Grokbots'), findsOneWidget);
+    expect(find.text('Add Custom'), findsNothing);
+    expect(find.byKey(const Key('custom-plus')), findsOneWidget);
+    expect(find.text('Free Trial?'), findsOneWidget);
   });
 
   testWidgets('a stored subscription is listed with its billing date', (
