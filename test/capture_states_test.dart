@@ -170,6 +170,7 @@ void main() {
     await tester.pumpWidget(
       frame(const HomePage(key: Key('search-focus'), openAddSheet: true)),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('service-search')));
     await tester.pumpAndSettle();
     await shoot(tester, 'search-focused');
@@ -184,6 +185,7 @@ void main() {
     await tester.pumpWidget(
       frame(HomePage(key: const Key('dropdown'), openService: netflix)),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('category-field')));
     await tester.pumpAndSettle();
     await shoot(tester, 'dropdown-category');

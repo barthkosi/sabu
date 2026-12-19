@@ -224,11 +224,8 @@ class _HomePageState extends State<HomePage> {
       _backFromEdit();
       return;
     }
-    setState(() {
-      _draft = drafted;
-      _confirming = true;
-      _service = null;
-    });
+    _draft = drafted;
+    _applyEdit();
   }
 
   void _backToEdit() {
@@ -403,12 +400,9 @@ class _HomePageState extends State<HomePage> {
                                       key: const Key('history-button'),
                                       onTap: () {
                                         Navigator.of(context).push(
-                                          PageRouteBuilder<void>(
-                                            pageBuilder: (_, _, _) =>
+                                          MaterialPageRoute<void>(
+                                            builder: (_) =>
                                                 HistoryPage(now: widget.now),
-                                            transitionDuration: Duration.zero,
-                                            reverseTransitionDuration:
-                                                Duration.zero,
                                           ),
                                         );
                                       },

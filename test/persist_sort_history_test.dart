@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sabu/models/catalog.dart';
@@ -330,5 +331,92 @@ void main() {
         .toList();
     expect(names.first, 'Early Cam');
     expect(store.items.first.name, 'Early Cam');
+  });
+
+  testWidgets('history uses a page transition and the sheet slides up', (
+    tester,
+  ) async {
+    await usePhone(tester);
+    final store = SubscriptionStore()
+      ..replaceAll(designedSubscriptions(), nextHistory: designedHistory());
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: store),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('history-button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    expect(find.text('History'), findsOneWidget);
+    expect(find.text('Sabu'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Sabu'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('history-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sabu'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('subscription-4')));
+    await tester.pump();
+    final sliding = tester.getTopLeft(find.text('Times Paid')).dy;
+    await tester.pump(const Duration(milliseconds: 220));
+    final settled = tester.getTopLeft(find.text('Times Paid')).dy;
+    expect(sliding, greaterThan(settled));
+
+    await tester.drag(
+      find.byKey(const Key('sheet-handle')),
+      const Offset(0, 180),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Times Paid'), findsNothing);
+  });
+
+  testWidgets('saving a history edit closes the sheet', (tester) async {
+    await usePhone(tester);
+    final store = SubscriptionStore()
+      ..replaceAll(designedSubscriptions(), nextHistory: designedHistory());
+    await tester.pumpWidget(
+      app(
+        HistoryPage(
+          now: () => DateTime(2026, 8, 19),
+          openEntryId: 'history-netflix',
+        ),
+        store: store,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('history-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('price-field')), '12.99');
+    await tester.tap(find.byKey(const Key('form-continue')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('price-field')), findsNothing);
+    expect(find.text('Date'), findsNothing);
+    expect(store.subscriptionById('netflix')!.price, 12.99);
+  });
+
+  testWidgets('iOS history supports the edge swipe back gesture', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    await usePhone(tester);
+    final store = SubscriptionStore()
+      ..replaceAll(designedSubscriptions(), nextHistory: designedHistory());
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: store),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('history-button')));
+    await tester.pumpAndSettle();
+    expect(find.text('History'), findsOneWidget);
+
+    final gesture = await tester.startGesture(const Offset(5, 420));
+    await gesture.moveBy(const Offset(320, 0));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Sabu'), findsOneWidget);
+    expect(find.text('History'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

@@ -73,25 +73,8 @@ void main() {
 
     await tester.enterText(find.byKey(const Key('price-field')), '19.99');
     await tester.tap(find.byKey(const Key('form-continue')));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'You made these edits to \u201CNetflix\u201D click confirm to save.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Price'), findsOneWidget);
-    expect(find.text('\$19.99'), findsOneWidget);
-    expect(find.text('Category'), findsNothing);
-
-    await tester.tap(find.byKey(const Key('confirm-back')));
-    await tester.pumpAndSettle();
-    expect(find.text('19.99'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('form-continue')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('confirm-continue')));
     await tester.pump();
+    expect(find.byKey(const Key('price-field')), findsNothing);
     expect(find.text('Edits saved'), findsOneWidget);
     expect(find.text('\$19.99'), findsOneWidget);
     expect(find.text('\$243.44'), findsOneWidget);
@@ -109,7 +92,7 @@ void main() {
     expect(find.text('Delete Netflix?'), findsOneWidget);
     expect(
       find.text(
-        'Lorem ipsum dolor sit amet consectetur. Vitae mauris porttitor aliquet odio enim.',
+        'This removes the subscription from your list. You can undo it right after.',
       ),
       findsOneWidget,
     );
