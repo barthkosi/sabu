@@ -27,9 +27,12 @@ class AddServiceSheet extends StatefulWidget {
   State<AddServiceSheet> createState() => _AddServiceSheetState();
 }
 
-class _AddServiceSheetState extends State<AddServiceSheet> {
+class _AddServiceSheetState extends State<AddServiceSheet>
+    with SingleTickerProviderStateMixin {
   late double _t;
   bool _dragging = false;
+  double _dismissDrag = 0;
+  late final AnimationController _entrance;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
 
@@ -37,6 +40,10 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
   void initState() {
     super.initState();
     _t = widget.initialExpanded ? 1 : 0;
+    _entrance = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..forward();
     _search.addListener(() => setState(() {}));
     _searchFocus.addListener(() {
       if (_searchFocus.hasFocus) _expand();
@@ -47,6 +54,7 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
   void dispose() {
     _search.dispose();
     _searchFocus.dispose();
+    _entrance.dispose();
     super.dispose();
   }
 
@@ -72,21 +80,30 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
     final travel = _travel(media, media.size.height);
     setState(() {
       _dragging = true;
+      if (_t <= 0 && details.delta.dy > 0) {
+        _dismissDrag += details.delta.dy;
+        return;
+      }
+      if (_dismissDrag > 0) {
+        _dismissDrag = (_dismissDrag + details.delta.dy).clamp(0, 1000);
+        return;
+      }
       _t = (_t + (-details.delta.dy) / travel).clamp(0.0, 1.0);
     });
   }
 
   void _onDragEnd(DragEndDetails details) {
     final velocity = details.velocity.pixelsPerSecond.dy;
+    if (_dismissDrag > 96 || (velocity > 700 && _t < 0.15)) {
+      widget.onDismiss();
+      return;
+    }
     setState(() {
       _dragging = false;
+      _dismissDrag = 0;
       if (velocity < -600) {
         _t = 1;
       } else if (velocity > 600) {
-        if (_t < 0.15) {
-          widget.onDismiss();
-          return;
-        }
         _t = 0;
       } else {
         _t = _t > 0.5 ? 1 : 0;
@@ -141,57 +158,67 @@ class _AddServiceSheetState extends State<AddServiceSheet> {
             right: inset,
             top: top,
             bottom: bottom,
-            child: Material(
-              color: colors.bgSecondary,
-              borderRadius: BorderRadius.circular(32),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                children: [
-                  CustomScrollView(
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-                        sliver: SliverList(
-                          delegate: SliverChildListDelegate([
-                            _SearchField(
-                              controller: _search,
-                              focusNode: _searchFocus,
-                              onTap: _expand,
-                            ),
-                            const SizedBox(height: 20),
-                            if (!searching) ...[
-                              _PopularSection(
-                                services: popularServices,
+            child: AnimatedBuilder(
+              animation: _entrance,
+              builder: (context, child) {
+                final t = Curves.easeOutCubic.transform(_entrance.value);
+                return Transform.translate(
+                  offset: Offset(0, (1 - t) * height + _dismissDrag),
+                  child: child,
+                );
+              },
+              child: Material(
+                color: colors.bgSecondary,
+                borderRadius: BorderRadius.circular(32),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
+                          sliver: SliverList(
+                            delegate: SliverChildListDelegate([
+                              _SearchField(
+                                controller: _search,
+                                focusNode: _searchFocus,
+                                onTap: _expand,
+                              ),
+                              const SizedBox(height: 20),
+                              if (!searching) ...[
+                                _PopularSection(
+                                  services: popularServices,
+                                  onSelect: _choose,
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                              _AllSection(
+                                services: all.toList(),
                                 onSelect: _choose,
                               ),
-                              const SizedBox(height: 16),
-                            ],
-                            _AllSection(
-                              services: all.toList(),
-                              onSelect: _choose,
-                            ),
-                          ]),
+                            ]),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: 28,
+                      child: GestureDetector(
+                        key: const Key('add-sheet-handle'),
+                        onVerticalDragUpdate: _onDrag,
+                        onVerticalDragEnd: _onDragEnd,
+                        behavior: HitTestBehavior.opaque,
+                        child: const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: SheetHandle(),
                         ),
                       ),
-                    ],
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: 28,
-                    child: GestureDetector(
-                      key: const Key('add-sheet-handle'),
-                      onVerticalDragUpdate: _onDrag,
-                      onVerticalDragEnd: _onDragEnd,
-                      behavior: HitTestBehavior.opaque,
-                      child: const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: SheetHandle(),
-                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

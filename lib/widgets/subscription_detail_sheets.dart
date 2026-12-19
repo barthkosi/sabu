@@ -300,7 +300,7 @@ class DeleteSubscriptionSheet extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Lorem ipsum dolor sit amet consectetur. Vitae mauris porttitor aliquet odio enim.',
+                  'This removes the subscription from your list. You can undo it right after.',
                   textAlign: TextAlign.center,
                   style: type.bodyMd,
                 ),
@@ -409,30 +409,28 @@ class AnchoredSheet extends StatelessWidget {
             left: 16,
             right: 16,
             bottom: bottom,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: Material(
-                color: colors.bgSecondary,
-                borderRadius: BorderRadius.circular(32),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    CustomScrollView(
-                      shrinkWrap: true,
-                      slivers: [
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-                          sliver: SliverToBoxAdapter(child: child),
-                        ),
-                      ],
-                    ),
-                    const Positioned(
-                      top: 8,
-                      left: 0,
-                      right: 0,
-                      child: SheetHandle(),
-                    ),
-                  ],
+            child: SlidingSheetPanel(
+              onDismiss: onDismiss,
+              builder: (handle) => ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: Material(
+                  color: colors.bgSecondary,
+                  borderRadius: BorderRadius.circular(32),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      CustomScrollView(
+                        shrinkWrap: true,
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
+                            sliver: SliverToBoxAdapter(child: child),
+                          ),
+                        ],
+                      ),
+                      Positioned(top: 0, left: 0, right: 0, child: handle),
+                    ],
+                  ),
                 ),
               ),
             ),

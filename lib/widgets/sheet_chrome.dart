@@ -29,6 +29,83 @@ class SheetHandle extends StatelessWidget {
   }
 }
 
+class SlidingSheetPanel extends StatefulWidget {
+  final VoidCallback onDismiss;
+  final Widget Function(Widget handle) builder;
+
+  const SlidingSheetPanel({
+    super.key,
+    required this.onDismiss,
+    required this.builder,
+  });
+
+  @override
+  State<SlidingSheetPanel> createState() => _SlidingSheetPanelState();
+}
+
+class _SlidingSheetPanelState extends State<SlidingSheetPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  double _drag = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    setState(() {
+      _drag = (_drag + details.delta.dy).clamp(0, 1000);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final flung = details.velocity.pixelsPerSecond.dy > 700;
+    if (_drag > 96 || flung) {
+      widget.onDismiss();
+      return;
+    }
+    setState(() => _drag = 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final handle = GestureDetector(
+      key: const Key('sheet-handle'),
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: _onDragUpdate,
+      onVerticalDragEnd: _onDragEnd,
+      child: const SizedBox(
+        height: 28,
+        width: double.infinity,
+        child: Padding(padding: EdgeInsets.only(top: 8), child: SheetHandle()),
+      ),
+    );
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final t = Curves.easeOutCubic.transform(_controller.value);
+        final travel = MediaQuery.sizeOf(context).height;
+        return Transform.translate(
+          offset: Offset(0, (1 - t) * travel + _drag),
+          child: child,
+        );
+      },
+      child: widget.builder(handle),
+    );
+  }
+}
+
 class TrialToggle extends StatelessWidget {
   final bool value;
   final ValueChanged<bool> onChanged;

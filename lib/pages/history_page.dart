@@ -150,11 +150,8 @@ class _HistoryPageState extends State<HistoryPage> {
       _backFromEdit();
       return;
     }
-    setState(() {
-      _draft = drafted;
-      _confirming = true;
-      _service = null;
-    });
+    _draft = drafted;
+    _applyEdit();
   }
 
   void _backToEdit() {

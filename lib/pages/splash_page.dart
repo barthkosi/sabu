@@ -28,11 +28,7 @@ class _SplashPageState extends State<SplashPage> {
     _timer = Timer(widget.duration, () {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
-        PageRouteBuilder<void>(
-          pageBuilder: (_, _, _) => const HomePage(),
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-        ),
+        MaterialPageRoute<void>(builder: (_) => const HomePage()),
       );
     });
   }
