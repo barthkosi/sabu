@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'models/catalog.dart';
 import 'pages/splash_page.dart';
 import 'state/subscription_scope.dart';
 import 'theme/app_theme.dart';
@@ -18,7 +19,7 @@ class MainApp extends StatefulWidget {
 }
 
 class _MainAppState extends State<MainApp> {
-  final _store = SubscriptionStore();
+  final _store = SubscriptionStore()..replaceAll(designedSubscriptions());
 
   @override
   Widget build(BuildContext context) {

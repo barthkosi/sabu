@@ -12,6 +12,7 @@ import '../widgets/add_service_sheet.dart';
 import '../widgets/app_button.dart';
 import '../widgets/icon_button_base.dart';
 import '../widgets/sheet_chrome.dart';
+import '../widgets/subscription_detail_sheets.dart';
 import '../widgets/subscription_form_sheet.dart';
 
 class HomePage extends StatefulWidget {
@@ -20,6 +21,12 @@ class HomePage extends StatefulWidget {
   final ServiceInfo? openService;
   final FormSeed seed;
   final Future<String?> Function() pickImage;
+  final int? viewIndex;
+  final bool editOpen;
+  final bool confirmOpen;
+  final Subscription? confirmDraft;
+  final int? deleteIndex;
+  final String? initialToast;
 
   const HomePage({
     super.key,
@@ -28,6 +35,12 @@ class HomePage extends StatefulWidget {
     this.openService,
     this.seed = const FormSeed(),
     this.pickImage = pickGalleryImage,
+    this.viewIndex,
+    this.editOpen = false,
+    this.confirmOpen = false,
+    this.confirmDraft,
+    this.deleteIndex,
+    this.initialToast,
   });
 
   @override
@@ -38,12 +51,59 @@ class _HomePageState extends State<HomePage> {
   late bool _addOpen;
   ServiceInfo? _service;
   String? _imagePath;
+  int? _viewIndex;
+  int? _editingIndex;
+  FormSeed _formSeed = const FormSeed();
+  Subscription? _draft;
+  bool _confirming = false;
+  int? _deleteIndex;
+  String? _toast;
+  List<Subscription>? _undo;
+  var _opened = false;
+
+  bool get _sheetOpen =>
+      _addOpen ||
+      _service != null ||
+      _viewIndex != null ||
+      _confirming ||
+      _deleteIndex != null;
 
   @override
   void initState() {
     super.initState();
     _service = widget.openService;
     _addOpen = widget.openAddSheet && widget.openService == null;
+    _deleteIndex = widget.deleteIndex;
+    _toast = widget.initialToast;
+    _viewIndex =
+        widget.editOpen || widget.confirmOpen || widget.deleteIndex != null
+        ? null
+        : widget.viewIndex;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_opened) return;
+    _opened = true;
+    final items = SubscriptionScope.of(context).items;
+    final index = widget.viewIndex;
+    if (index == null || index < 0 || index >= items.length) return;
+    if (widget.confirmOpen && widget.confirmDraft != null) {
+      _editingIndex = index;
+      _draft = widget.confirmDraft;
+      _confirming = true;
+      _viewIndex = null;
+      return;
+    }
+    if (widget.editOpen) {
+      final item = items[index];
+      _editingIndex = index;
+      _viewIndex = null;
+      _formSeed = seedFromSubscription(item);
+      _service = serviceForSubscription(item);
+      _imagePath = item.iconFile;
+    }
   }
 
   void _openAdd() {
@@ -51,6 +111,58 @@ class _HomePageState extends State<HomePage> {
       _service = null;
       _imagePath = null;
       _addOpen = true;
+      _viewIndex = null;
+      _editingIndex = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _draft = null;
+    });
+  }
+
+  void _openDetails(int index) {
+    setState(() {
+      _viewIndex = index;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _addOpen = false;
+      _draft = null;
+    });
+  }
+
+  void _openEdit(int index) {
+    final item = SubscriptionScope.of(context).items[index];
+    setState(() {
+      _editingIndex = index;
+      _viewIndex = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _addOpen = false;
+      _formSeed = seedFromSubscription(item);
+      _service = serviceForSubscription(item);
+      _imagePath = item.iconFile;
+    });
+  }
+
+  void _openDelete(int index) {
+    setState(() {
+      _deleteIndex = index;
+      _viewIndex = null;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _addOpen = false;
+      _draft = null;
+    });
+  }
+
+  void _backFromEdit() {
+    setState(() {
+      _service = null;
+      _viewIndex = _editingIndex;
+      _editingIndex = null;
+      _confirming = false;
     });
   }
 
@@ -74,11 +186,97 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  void _save(Subscription subscription) {
-    SubscriptionScope.of(context).add(subscription);
+  void _onFormContinue(Subscription subscription) {
+    if (_editingIndex == null) {
+      SubscriptionScope.of(context).add(subscription);
+      setState(() {
+        _service = null;
+        _imagePath = null;
+        _addOpen = false;
+      });
+      return;
+    }
+    final current = SubscriptionScope.of(context).items[_editingIndex!];
+    if (editsBetween(current, subscription).isEmpty) {
+      _backFromEdit();
+      return;
+    }
+    setState(() {
+      _draft = subscription;
+      _confirming = true;
+      _service = null;
+    });
+  }
+
+  void _backToEdit() {
+    final draft = _draft;
+    if (draft == null) {
+      _backFromEdit();
+      return;
+    }
+    setState(() {
+      _confirming = false;
+      _formSeed = seedFromSubscription(draft);
+      _service = serviceForSubscription(draft);
+      _imagePath = draft.iconFile;
+    });
+  }
+
+  void _applyEdit() {
+    final index = _editingIndex;
+    final draft = _draft;
+    if (index == null || draft == null) return;
+    final store = SubscriptionScope.of(context);
+    final previous = List<Subscription>.of(store.items);
+    final next = List<Subscription>.of(store.items);
+    next[index] = draft;
+    store.replaceAll(next);
     setState(() {
       _service = null;
-      _addOpen = false;
+      _confirming = false;
+      _editingIndex = null;
+      _viewIndex = null;
+      _draft = null;
+      _toast = 'Edits saved';
+      _undo = previous;
+    });
+  }
+
+  void _applyDelete() {
+    final index = _deleteIndex;
+    if (index == null) return;
+    final store = SubscriptionScope.of(context);
+    final previous = List<Subscription>.of(store.items);
+    final next = List<Subscription>.of(store.items)..removeAt(index);
+    store.replaceAll(next);
+    setState(() {
+      _deleteIndex = null;
+      _viewIndex = null;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _draft = null;
+      _toast = 'Subscription deleted';
+      _undo = previous;
+    });
+  }
+
+  void _undoLast() {
+    final previous = _undo;
+    if (previous == null) {
+      setState(() => _toast = null);
+      return;
+    }
+    SubscriptionScope.of(context).replaceAll(previous);
+    setState(() {
+      _undo = null;
+      _toast = null;
+      _viewIndex = null;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _draft = null;
     });
   }
 
@@ -93,17 +291,22 @@ class _HomePageState extends State<HomePage> {
         : 'Subscriptions - ${subscriptions.length}';
 
     return PopScope(
-      canPop: !_addOpen && _service == null,
+      canPop: !_sheetOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        setState(() {
-          if (_service != null) {
-            _service = null;
-            _addOpen = true;
-          } else {
-            _addOpen = false;
-          }
-        });
+        if (_confirming) {
+          _backToEdit();
+        } else if (_deleteIndex != null) {
+          setState(() => _deleteIndex = null);
+        } else if (_service != null && _editingIndex != null) {
+          _backFromEdit();
+        } else if (_service != null) {
+          _closeForm();
+        } else if (_viewIndex != null) {
+          setState(() => _viewIndex = null);
+        } else {
+          setState(() => _addOpen = false);
+        }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: systemOverlay,
@@ -113,7 +316,7 @@ class _HomePageState extends State<HomePage> {
           body: Stack(
             children: [
               Opacity(
-                opacity: _addOpen || _service != null ? 0.5 : 1,
+                opacity: _sheetOpen ? 0.5 : 1,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -278,22 +481,35 @@ class _HomePageState extends State<HomePage> {
                                   Column(
                                     spacing: 8,
                                     children: [
-                                      for (final item in subscriptions)
+                                      for (
+                                        var index = 0;
+                                        index < subscriptions.length;
+                                        index++
+                                      )
                                         ServiceRow(
-                                          name: item.name,
-                                          iconAsset: item.iconAsset,
-                                          iconFile: item.iconFile,
-                                          iconFit: item.iconFit,
-                                          date: item.billingDate == null
+                                          key: ValueKey('subscription-$index'),
+                                          name: subscriptions[index].name,
+                                          iconAsset:
+                                              subscriptions[index].iconAsset,
+                                          iconFile:
+                                              subscriptions[index].iconFile,
+                                          iconFit: subscriptions[index].iconFit,
+                                          date:
+                                              subscriptions[index]
+                                                      .billingDate ==
+                                                  null
                                               ? null
                                               : formatListDate(
-                                                  item.billingDate!,
+                                                  subscriptions[index]
+                                                      .billingDate!,
                                                 ),
                                           price: formatMoney(
-                                            item.price,
-                                            item.currencyCode,
+                                            subscriptions[index].price,
+                                            subscriptions[index].currencyCode,
                                           ),
-                                          cycle: item.cycle,
+                                          cycle: subscriptions[index].cycle,
+                                          onTap: () => _openDetails(index),
+                                          onLongPress: () => _openDelete(index),
                                         ),
                                     ],
                                   ),
@@ -306,7 +522,7 @@ class _HomePageState extends State<HomePage> {
                   ],
                 ),
               ),
-              if (!_addOpen && _service == null)
+              if (!_sheetOpen)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -324,9 +540,50 @@ class _HomePageState extends State<HomePage> {
                 SubscriptionFormSheet(
                   service: _service!,
                   imagePath: _imagePath,
-                  seed: widget.seed,
-                  onBack: _closeForm,
-                  onContinue: _save,
+                  seed: _editingIndex != null ? _formSeed : widget.seed,
+                  onBack: _editingIndex != null ? _backFromEdit : _closeForm,
+                  onContinue: _onFormContinue,
+                ),
+              if (_viewIndex != null && _viewIndex! < subscriptions.length)
+                SubscriptionDetailsSheet(
+                  subscription: subscriptions[_viewIndex!],
+                  iconAsset: serviceForSubscription(
+                    subscriptions[_viewIndex!],
+                  ).heroIcon,
+                  iconFile: subscriptions[_viewIndex!].iconFile,
+                  onBack: () => setState(() => _viewIndex = null),
+                  onContinue: () => _openEdit(_viewIndex!),
+                ),
+              if (_confirming &&
+                  _draft != null &&
+                  _editingIndex != null &&
+                  _editingIndex! < subscriptions.length)
+                ConfirmEditsSheet(
+                  before: subscriptions[_editingIndex!],
+                  after: _draft!,
+                  iconAsset: serviceForSubscription(_draft!).heroIcon,
+                  iconFile: _draft!.iconFile,
+                  onBack: _backToEdit,
+                  onContinue: _applyEdit,
+                ),
+              if (_deleteIndex != null && _deleteIndex! < subscriptions.length)
+                DeleteSubscriptionSheet(
+                  name: subscriptions[_deleteIndex!].name,
+                  onCancel: () => setState(() => _deleteIndex = null),
+                  onDelete: _applyDelete,
+                ),
+              if (_toast != null)
+                Positioned(
+                  top: 76,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: UndoToast(
+                      key: const Key('undo-toast'),
+                      message: _toast!,
+                      onUndo: _undoLast,
+                    ),
+                  ),
                 ),
             ],
           ),

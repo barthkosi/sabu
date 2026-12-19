@@ -125,6 +125,7 @@ class ServiceRow extends StatelessWidget {
   final String? price;
   final String? cycle;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   const ServiceRow({
     super.key,
@@ -136,6 +137,7 @@ class ServiceRow extends StatelessWidget {
     this.price,
     this.cycle,
     this.onTap,
+    this.onLongPress,
   });
 
   @override
@@ -144,6 +146,7 @@ class ServiceRow extends StatelessWidget {
     final type = context.typography;
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(

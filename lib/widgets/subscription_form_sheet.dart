@@ -19,6 +19,9 @@ class FormSeed {
   final DateTime? trialStart;
   final DateTime? trialEnd;
   final bool reminder;
+  final String? currency;
+  final String? cycle;
+  final int timesPaid;
 
   const FormSeed({
     this.price = '',
@@ -28,7 +31,25 @@ class FormSeed {
     this.trialStart,
     this.trialEnd,
     this.reminder = false,
+    this.currency,
+    this.cycle,
+    this.timesPaid = 0,
   });
+}
+
+FormSeed seedFromSubscription(Subscription item) {
+  return FormSeed(
+    price: item.price.toStringAsFixed(2),
+    category: item.category,
+    startDate: item.billingDate,
+    freeTrial: item.freeTrial,
+    trialStart: item.trialStart,
+    trialEnd: item.trialEnd,
+    reminder: item.reminders.isNotEmpty,
+    currency: item.currencyCode,
+    cycle: item.cycle,
+    timesPaid: item.timesPaid,
+  );
 }
 
 class SubscriptionFormSheet extends StatefulWidget {
@@ -67,9 +88,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     super.initState();
     final seed = widget.seed;
     _price = TextEditingController(text: seed.price);
-    _currency = defaultCurrency;
+    _currency = seed.currency ?? defaultCurrency;
     _category = seed.category;
-    _cycle = defaultCycle;
+    _cycle = seed.cycle ?? defaultCycle;
     _startDate = seed.startDate;
     _freeTrial = seed.freeTrial;
     _trialStart = seed.trialStart;
@@ -149,6 +170,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
         trialStart: _freeTrial ? _trialStart : null,
         trialEnd: _freeTrial ? _trialEnd : null,
         reminders: _reminder ? const [reminderLabel] : const [],
+        timesPaid: widget.seed.timesPaid,
       ),
     );
   }

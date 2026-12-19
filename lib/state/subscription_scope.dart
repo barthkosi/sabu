@@ -9,6 +9,13 @@ class SubscriptionStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void replaceAll(List<Subscription> next) {
+    items
+      ..clear()
+      ..addAll(next);
+    notifyListeners();
+  }
+
   double get dueTotal => items.fold(0, (sum, item) => sum + item.price);
 }
 

@@ -14,6 +14,7 @@ class Subscription {
   final DateTime? trialStart;
   final DateTime? trialEnd;
   final List<String> reminders;
+  final int timesPaid;
 
   const Subscription({
     required this.name,
@@ -29,7 +30,10 @@ class Subscription {
     this.trialStart,
     this.trialEnd,
     this.reminders = const [],
+    this.timesPaid = 0,
   });
+
+  double get totalSpent => price * timesPaid;
 }
 
 const monthLabels = [
