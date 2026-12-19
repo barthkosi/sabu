@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -47,7 +49,7 @@ class HomePage extends StatefulWidget {
     this.deleteIndex,
     this.initialToast,
     this.sortMenuOpen = false,
-    this.initialSort = SubscriptionSort.none,
+    this.initialSort = SubscriptionSort.dueDate,
     this.now = DateTime.now,
   });
 
@@ -72,6 +74,7 @@ class _HomePageState extends State<HomePage> {
   late bool _sortMenuOpen;
   late SubscriptionSort _sort;
   final _sortKey = GlobalKey();
+  Timer? _toastTimer;
 
   bool get _sheetOpen =>
       _addOpen ||
@@ -89,6 +92,7 @@ class _HomePageState extends State<HomePage> {
     _toast = widget.initialToast;
     _sortMenuOpen = widget.sortMenuOpen;
     _sort = widget.initialSort;
+    if (_toast != null) _armToast();
     _viewIndex =
         widget.editOpen || widget.confirmOpen || widget.deleteIndex != null
         ? null
@@ -261,6 +265,7 @@ class _HomePageState extends State<HomePage> {
       _undo = previous;
       _undoHistory = previousHistory;
     });
+    _armToast();
   }
 
   void _applyDelete() {
@@ -282,9 +287,29 @@ class _HomePageState extends State<HomePage> {
       _undo = previous;
       _undoHistory = previousHistory;
     });
+    _armToast();
+  }
+
+  void _armToast() {
+    _toastTimer?.cancel();
+    _toastTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      setState(() {
+        _toast = null;
+        _undo = null;
+        _undoHistory = null;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _toastTimer?.cancel();
+    super.dispose();
   }
 
   void _undoLast() {
+    _toastTimer?.cancel();
     final previous = _undo;
     if (previous == null) {
       setState(() => _toast = null);
@@ -354,7 +379,7 @@ class _HomePageState extends State<HomePage> {
                       child: SafeArea(
                         bottom: false,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                           child: Row(
                             spacing: 8,
                             children: [
@@ -608,6 +633,7 @@ class _HomePageState extends State<HomePage> {
                   seed: _editingIndex != null ? _formSeed : widget.seed,
                   onBack: _editingIndex != null ? _backFromEdit : _closeForm,
                   onContinue: _onFormContinue,
+                  submitLabel: _editingIndex != null ? 'Save' : 'Continue',
                 ),
               if (_viewIndex != null && _viewIndex! < subscriptions.length)
                 SubscriptionDetailsSheet(
@@ -639,7 +665,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               if (_toast != null)
                 Positioned(
-                  top: 76,
+                  top: 84,
                   left: 0,
                   right: 0,
                   child: Center(

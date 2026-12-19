@@ -135,7 +135,7 @@ class SubscriptionDetailsSheet extends StatelessWidget {
             leftLabel: 'Back',
             onLeft: onBack,
             rightKey: 'details-continue',
-            rightLabel: 'Continue',
+            rightLabel: 'Edit',
             onRight: onContinue,
           ),
         ],
@@ -150,7 +150,6 @@ class HistoryDetailsSheet extends StatelessWidget {
   final String? iconFile;
   final bool showActions;
   final VoidCallback onDismiss;
-  final VoidCallback onDelete;
   final VoidCallback onEdit;
 
   const HistoryDetailsSheet({
@@ -160,7 +159,6 @@ class HistoryDetailsSheet extends StatelessWidget {
     this.iconFile,
     required this.showActions,
     required this.onDismiss,
-    required this.onDelete,
     required this.onEdit,
   });
 
@@ -202,9 +200,9 @@ class HistoryDetailsSheet extends StatelessWidget {
           ),
           if (showActions)
             _SheetButtons(
-              leftKey: 'history-delete',
-              leftLabel: 'Delete',
-              onLeft: onDelete,
+              leftKey: 'history-details-back',
+              leftLabel: 'Back',
+              onLeft: onDismiss,
               rightKey: 'history-edit',
               rightLabel: 'Edit',
               onRight: onEdit,

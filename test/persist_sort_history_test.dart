@@ -63,12 +63,13 @@ void main() {
         ),
       );
       await first.persist();
-      final added = first.items.last;
+      final added = first.items.firstWhere((item) => item.name == 'Custom Cam');
       expect(added.iconFile, isNot(image.path));
       expect(File(added.iconFile!).existsSync(), isTrue);
 
       final edited = List<Subscription>.of(first.items);
-      edited[2] = edited[2].copyWith(price: 19.99);
+      final netflixIndex = edited.indexWhere((item) => item.id == 'netflix');
+      edited[netflixIndex] = edited[netflixIndex].copyWith(price: 19.99);
       first.replaceAll(edited);
       await first.persist();
 
@@ -80,16 +81,19 @@ void main() {
 
       final second = SubscriptionStore();
       await second.attachDisk(SubscriptionStorage(dir));
-      expect(second.items.map((item) => item.name), [
+      expect(second.items.map((item) => item.name).toSet(), {
         'Spotify',
         'Duolingo',
         'Netflix',
         'YouTube Premium',
         'Custom Cam',
-      ]);
-      expect(second.items[2].price, 19.99);
-      expect(second.items.last.iconFile, isNotNull);
-      expect(File(second.items.last.iconFile!).existsSync(), isTrue);
+      });
+      expect(second.subscriptionById('netflix')!.price, 19.99);
+      final restored = second.items.firstWhere(
+        (item) => item.name == 'Custom Cam',
+      );
+      expect(restored.iconFile, isNotNull);
+      expect(File(restored.iconFile!).existsSync(), isTrue);
       expect(second.history.any((entry) => entry.name == 'Chowdeck'), isTrue);
       expect(second.subscriptionById('chowdeck'), isNull);
     },
@@ -116,12 +120,35 @@ void main() {
     await tester.pumpWidget(app(const HomePage(), store: store));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sort'), findsOneWidget);
+    expect(find.text('Due Date'), findsOneWidget);
+    expect(find.text('Sort'), findsNothing);
+    final defaultNames = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data)
+        .whereType<String>()
+        .where(
+          (value) => const {
+            'Chowdeck',
+            'Duolingo',
+            'Netflix',
+            'Spotify',
+            'YouTube Premium',
+          }.contains(value),
+        )
+        .toList();
+    expect(defaultNames, [
+      'YouTube Premium',
+      'Chowdeck',
+      'Duolingo',
+      'Netflix',
+      'Spotify',
+    ]);
     await tester.tap(find.byKey(const Key('sort-button')));
     await tester.pumpAndSettle();
-    expect(find.text('Due Date'), findsOneWidget);
+    expect(find.text('Due Date'), findsWidgets);
     expect(find.text('Alphabetical'), findsOneWidget);
     expect(find.text('Price'), findsOneWidget);
+    expect(find.text('Default'), findsNothing);
 
     await tester.tap(find.byKey(const Key('sort-Alphabetical')));
     await tester.pumpAndSettle();
@@ -223,8 +250,10 @@ void main() {
     expect(find.text('Times Paid'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.text('\$59.94'), findsOneWidget);
-    expect(find.byKey(const Key('history-delete')), findsOneWidget);
+    expect(find.byKey(const Key('history-details-back')), findsOneWidget);
     expect(find.byKey(const Key('history-edit')), findsOneWidget);
+    expect(find.text('Back'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
 
     await tester.tapAt(const Offset(200, 80));
     await tester.pumpAndSettle();
@@ -241,7 +270,7 @@ void main() {
     await tester.tap(find.byKey(const Key('history-history-netflix')));
     await tester.pumpAndSettle();
     expect(find.text('Netflix'), findsWidgets);
-    expect(find.byKey(const Key('history-delete')), findsNothing);
+    expect(find.byKey(const Key('history-details-back')), findsNothing);
     expect(find.byKey(const Key('history-edit')), findsNothing);
   });
 
@@ -261,5 +290,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.text('Edit'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('history-edit')));
+    await tester.pumpAndSettle();
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
+  });
+
+  testWidgets('a new subscription is placed by due date', (tester) async {
+    await usePhone(tester);
+    final store = SubscriptionStore()..replaceAll(designedSubscriptions());
+    store.add(
+      Subscription(
+        name: 'Early Cam',
+        price: 4.5,
+        currencyCode: 'USD',
+        cycle: 'Monthly',
+        billingDate: DateTime(2026, 8, 1),
+        iconAsset: 'assets/services/add_custom.png',
+      ),
+    );
+    await tester.pumpWidget(app(const HomePage(), store: store));
+    await tester.pumpAndSettle();
+
+    final names = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data)
+        .whereType<String>()
+        .where(
+          (value) => const {
+            'Early Cam',
+            'Chowdeck',
+            'Duolingo',
+            'Netflix',
+            'Spotify',
+            'YouTube Premium',
+          }.contains(value),
+        )
+        .toList();
+    expect(names.first, 'Early Cam');
+    expect(store.items.first.name, 'Early Cam');
   });
 }

@@ -48,8 +48,16 @@ void main() {
     );
   }
 
-  Future<void> shoot(WidgetTester tester, String name) async {
-    await tester.pumpAndSettle();
+  Future<void> shoot(
+    WidgetTester tester,
+    String name, {
+    bool settle = true,
+  }) async {
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+    }
     await tester.runAsync(() async {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
@@ -266,7 +274,7 @@ void main() {
         store: SubscriptionStore()..replaceAll(savedItems),
       ),
     );
-    await shoot(tester, 'edits-saved');
+    await shoot(tester, 'edits-saved', settle: false);
 
     final deletedItems = designedSubscriptions()..removeAt(2);
     await tester.pumpWidget(
@@ -278,7 +286,7 @@ void main() {
         store: SubscriptionStore()..replaceAll(deletedItems),
       ),
     );
-    await shoot(tester, 'deleted');
+    await shoot(tester, 'deleted', settle: false);
 
     await tester.pumpWidget(
       frame(
@@ -347,6 +355,20 @@ void main() {
       ),
     );
     await shoot(tester, 'history-details');
+
+    await tester.pumpWidget(
+      frame(
+        HistoryPage(
+          key: const Key('history-edit'),
+          now: frozenNow,
+          openEntryId: 'history-netflix',
+          editOpen: true,
+        ),
+        store: SubscriptionStore()
+          ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
+      ),
+    );
+    await shoot(tester, 'history-edit');
 
     final inactive = designedSubscriptions()
       ..removeWhere((item) => item.id == 'netflix');

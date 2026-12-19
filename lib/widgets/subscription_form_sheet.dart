@@ -58,6 +58,7 @@ class SubscriptionFormSheet extends StatefulWidget {
   final FormSeed seed;
   final VoidCallback onBack;
   final ValueChanged<Subscription> onContinue;
+  final String submitLabel;
 
   const SubscriptionFormSheet({
     super.key,
@@ -66,6 +67,7 @@ class SubscriptionFormSheet extends StatefulWidget {
     required this.onContinue,
     this.imagePath,
     this.seed = const FormSeed(),
+    this.submitLabel = 'Continue',
   });
 
   @override
@@ -286,6 +288,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
                               },
                               onBack: widget.onBack,
                               onContinue: _submit,
+                              submitLabel: widget.submitLabel,
                               titleStyle: type.h2,
                               labelStyle: type.labelMd.copyWith(
                                 color: colors.contentPrimary,
@@ -339,6 +342,7 @@ class _FormBody extends StatelessWidget {
   final VoidCallback onRemoveReminder;
   final VoidCallback onBack;
   final VoidCallback onContinue;
+  final String submitLabel;
   final TextStyle titleStyle;
   final TextStyle labelStyle;
   final TextStyle placeholderStyle;
@@ -367,6 +371,7 @@ class _FormBody extends StatelessWidget {
     required this.onRemoveReminder,
     required this.onBack,
     required this.onContinue,
+    required this.submitLabel,
     required this.titleStyle,
     required this.labelStyle,
     required this.placeholderStyle,
@@ -625,7 +630,7 @@ class _FormBody extends StatelessWidget {
                 Expanded(
                   child: AppButton(
                     key: const Key('form-continue'),
-                    label: 'Continue',
+                    label: submitLabel,
                     width: AppButtonWidth.fill,
                     onTap: onContinue,
                   ),
