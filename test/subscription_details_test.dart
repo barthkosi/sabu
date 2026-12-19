@@ -58,6 +58,9 @@ void main() {
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.text('No'), findsOneWidget);
     expect(find.text('15 Aug, 2026'), findsWidgets);
+    expect(find.text('Back'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
 
     await tester.tap(find.byKey(const Key('details-continue')));
     await tester.pumpAndSettle();
@@ -65,6 +68,8 @@ void main() {
     expect(find.text('Entertainment'), findsOneWidget);
     expect(find.text('15-08-2026'), findsOneWidget);
     expect(find.text('End Date'), findsNothing);
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Continue'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('price-field')), '19.99');
     await tester.tap(find.byKey(const Key('form-continue')));
@@ -86,7 +91,7 @@ void main() {
     await tester.tap(find.byKey(const Key('form-continue')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('confirm-continue')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Edits saved'), findsOneWidget);
     expect(find.text('\$19.99'), findsOneWidget);
     expect(find.text('\$243.44'), findsOneWidget);
@@ -116,7 +121,7 @@ void main() {
     await tester.longPress(find.byKey(const ValueKey('subscription-2')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('delete-confirm')));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Subscription deleted'), findsOneWidget);
     expect(find.text('Subscriptions - 4'), findsOneWidget);
     expect(find.text('Netflix'), findsNothing);
@@ -127,5 +132,19 @@ void main() {
     expect(find.text('Netflix'), findsOneWidget);
     expect(find.text('Subscriptions - 5'), findsOneWidget);
     expect(find.text('Subscription deleted'), findsNothing);
+  });
+
+  testWidgets('edit and delete toasts dismiss on their own', (tester) async {
+    await usePhone(tester);
+    await tester.pumpWidget(
+      app(const HomePage(initialToast: 'Edits saved'), store: seeded()),
+    );
+    await tester.pump();
+    expect(find.text('Edits saved'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.text('Edits saved'), findsNothing);
+    expect(find.text('Undo'), findsNothing);
   });
 }

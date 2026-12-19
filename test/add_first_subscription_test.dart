@@ -55,7 +55,7 @@ void main() {
 
     expect(find.text('Due This Week'), findsOneWidget);
     expect(find.text('Subscriptions'), findsOneWidget);
-    expect(find.text('Sort'), findsOneWidget);
+    expect(find.text('Due Date'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('add-fab')));
     await tester.pumpAndSettle();

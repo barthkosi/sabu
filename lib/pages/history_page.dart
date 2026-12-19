@@ -120,17 +120,6 @@ class _HistoryPageState extends State<HistoryPage> {
     });
   }
 
-  void _openDelete(HistoryEntry entry) {
-    setState(() {
-      _deleteId = entry.subscriptionId;
-      _openId = null;
-      _editingId = null;
-      _service = null;
-      _confirming = false;
-      _draft = null;
-    });
-  }
-
   void _backFromEdit() {
     setState(() {
       _service = null;
@@ -297,7 +286,7 @@ class _HistoryPageState extends State<HistoryPage> {
                       child: SafeArea(
                         bottom: false,
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                           child: Row(
                             spacing: 8,
                             children: [
@@ -423,7 +412,6 @@ class _HistoryPageState extends State<HistoryPage> {
                   iconFile: live?.iconFile ?? open.iconFile,
                   showActions: live != null,
                   onDismiss: () => setState(() => _openId = null),
-                  onDelete: () => _openDelete(open),
                   onEdit: () => _openEdit(open),
                 ),
               if (_service != null)
@@ -433,6 +421,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   seed: _formSeed,
                   onBack: _backFromEdit,
                   onContinue: _onFormContinue,
+                  submitLabel: 'Save',
                 ),
               if (_confirming && _draft != null && _editingId != null)
                 ConfirmEditsSheet(

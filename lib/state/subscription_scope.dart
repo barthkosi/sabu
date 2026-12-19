@@ -37,9 +37,19 @@ class SubscriptionStore extends ChangeNotifier {
     return subscription.copyWith(id: _freshId('sub'));
   }
 
+  int _dueDateIndex(Subscription next) {
+    final date = next.billingDate;
+    if (date == null) return items.length;
+    for (var i = 0; i < items.length; i++) {
+      final other = items[i].billingDate;
+      if (other == null || date.isBefore(other)) return i;
+    }
+    return items.length;
+  }
+
   void add(Subscription subscription) {
     final next = _ensureId(subscription);
-    items.add(next);
+    items.insert(_dueDateIndex(next), next);
     history.insert(
       0,
       HistoryEntry.fromSubscription(next, id: _freshId('history')),
