@@ -43,9 +43,109 @@ class _HistoryPageState extends State<HistoryPage> {
   bool _confirming = false;
   String? _deleteId;
   var _opened = false;
+  final _sheetKey = GlobalKey<AppSheetState>();
 
   bool get _sheetOpen =>
       _openId != null || _service != null || _confirming || _deleteId != null;
+
+  void _closeSheet(VoidCallback afterClose) {
+    final sheet = _sheetKey.currentState;
+    if (sheet == null) {
+      afterClose();
+      return;
+    }
+    sheet.close(afterClose);
+  }
+
+  void _onSheetDismiss() {
+    if (_confirming) {
+      _backToEdit();
+      return;
+    }
+    if (_deleteId != null) {
+      _closeSheet(() => setState(() => _deleteId = null));
+      return;
+    }
+    if (_service != null) {
+      _backFromEdit();
+      return;
+    }
+    if (_openId != null) {
+      _closeSheet(() => setState(() => _openId = null));
+    }
+  }
+
+  Widget? _sheetChild(SubscriptionStore store) {
+    final open = _openEntry(store);
+    final live = open == null
+        ? null
+        : store.subscriptionById(open.subscriptionId);
+    final deleteItem = _deleteId == null
+        ? null
+        : store.subscriptionById(_deleteId!);
+    if (_confirming && _draft != null && _editingId != null) {
+      return ConfirmEditsSheet(
+        before: store.subscriptionById(_editingId!) ?? _draft!,
+        after: _draft!,
+        iconAsset: serviceForSubscription(_draft!).heroIcon,
+        iconFile: _draft!.iconFile,
+        onBack: _backToEdit,
+        onContinue: _applyEdit,
+      );
+    }
+    if (deleteItem != null) {
+      return DeleteSubscriptionSheet(
+        name: deleteItem.name,
+        onCancel: () => _closeSheet(() => setState(() => _deleteId = null)),
+        onDelete: _applyDelete,
+      );
+    }
+    if (_service != null) {
+      return SubscriptionFormSheet(
+        service: _service!,
+        imagePath: _imagePath,
+        seed: _formSeed,
+        onBack: _backFromEdit,
+        onContinue: _onFormContinue,
+        submitLabel: 'Save',
+      );
+    }
+    if (open == null) return null;
+    return HistoryDetailsSheet(
+      entry: live == null
+          ? open
+          : open.copyWith(
+              name: live.name,
+              price: live.price,
+              currencyCode: live.currencyCode,
+              cycle: live.cycle,
+              startDate: live.startedOn,
+              iconAsset: live.iconAsset,
+              iconFile: live.iconFile,
+              iconFit: live.iconFit,
+              category: live.category,
+              freeTrial: live.freeTrial,
+              timesPaid: live.timesPaid,
+              clearIconFile: live.iconFile == null,
+            ),
+      iconAsset: serviceForSubscription(
+        live ??
+            Subscription(
+              name: open.name,
+              price: open.price,
+              currencyCode: open.currencyCode,
+              cycle: open.cycle,
+              billingDate: open.startDate,
+              iconAsset: open.iconAsset,
+              iconFit: open.iconFit,
+            ),
+      ).heroIcon,
+      iconFile: live?.iconFile ?? open.iconFile,
+      showActions: live != null,
+      onDismiss: () => _closeSheet(() => setState(() => _openId = null)),
+      onEdit: () => _openEdit(open),
+    );
+  }
 
   @override
   void initState() {
@@ -239,13 +339,7 @@ class _HistoryPageState extends State<HistoryPage> {
     final type = context.typography;
     final store = SubscriptionScope.of(context);
     final groups = _groups(store.history);
-    final open = _openEntry(store);
-    final live = open == null
-        ? null
-        : store.subscriptionById(open.subscriptionId);
-    final deleteItem = _deleteId == null
-        ? null
-        : store.subscriptionById(_deleteId!);
+    final sheetChild = _sheetChild(store);
 
     return PopScope(
       canPop: !_sheetOpen,
@@ -254,11 +348,11 @@ class _HistoryPageState extends State<HistoryPage> {
         if (_confirming) {
           _backToEdit();
         } else if (_deleteId != null) {
-          setState(() => _deleteId = null);
+          _closeSheet(() => setState(() => _deleteId = null));
         } else if (_service != null) {
           _backFromEdit();
         } else {
-          setState(() => _openId = null);
+          _closeSheet(() => setState(() => _openId = null));
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -376,64 +470,11 @@ class _HistoryPageState extends State<HistoryPage> {
                   ],
                 ),
               ),
-              if (open != null)
-                HistoryDetailsSheet(
-                  entry: live == null
-                      ? open
-                      : open.copyWith(
-                          name: live.name,
-                          price: live.price,
-                          currencyCode: live.currencyCode,
-                          cycle: live.cycle,
-                          startDate: live.startedOn,
-                          iconAsset: live.iconAsset,
-                          iconFile: live.iconFile,
-                          iconFit: live.iconFit,
-                          category: live.category,
-                          freeTrial: live.freeTrial,
-                          timesPaid: live.timesPaid,
-                          clearIconFile: live.iconFile == null,
-                        ),
-                  iconAsset: serviceForSubscription(
-                    live ??
-                        Subscription(
-                          name: open.name,
-                          price: open.price,
-                          currencyCode: open.currencyCode,
-                          cycle: open.cycle,
-                          billingDate: open.startDate,
-                          iconAsset: open.iconAsset,
-                          iconFit: open.iconFit,
-                        ),
-                  ).heroIcon,
-                  iconFile: live?.iconFile ?? open.iconFile,
-                  showActions: live != null,
-                  onDismiss: () => setState(() => _openId = null),
-                  onEdit: () => _openEdit(open),
-                ),
-              if (_service != null)
-                SubscriptionFormSheet(
-                  service: _service!,
-                  imagePath: _imagePath,
-                  seed: _formSeed,
-                  onBack: _backFromEdit,
-                  onContinue: _onFormContinue,
-                  submitLabel: 'Save',
-                ),
-              if (_confirming && _draft != null && _editingId != null)
-                ConfirmEditsSheet(
-                  before: store.subscriptionById(_editingId!) ?? _draft!,
-                  after: _draft!,
-                  iconAsset: serviceForSubscription(_draft!).heroIcon,
-                  iconFile: _draft!.iconFile,
-                  onBack: _backToEdit,
-                  onContinue: _applyEdit,
-                ),
-              if (deleteItem != null)
-                DeleteSubscriptionSheet(
-                  name: deleteItem.name,
-                  onCancel: () => setState(() => _deleteId = null),
-                  onDelete: _applyDelete,
+              if (sheetChild != null)
+                AppSheet(
+                  key: _sheetKey,
+                  onDismiss: _onSheetDismiss,
+                  child: sheetChild,
                 ),
             ],
           ),

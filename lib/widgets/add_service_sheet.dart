@@ -24,14 +24,15 @@ class AddServiceSheet extends StatefulWidget {
   });
 
   @override
-  State<AddServiceSheet> createState() => _AddServiceSheetState();
+  State<AddServiceSheet> createState() => AddServiceSheetState();
 }
 
-class _AddServiceSheetState extends State<AddServiceSheet>
+class AddServiceSheetState extends State<AddServiceSheet>
     with SingleTickerProviderStateMixin {
   late double _t;
   bool _dragging = false;
   double _dismissDrag = 0;
+  var _closing = false;
   late final AnimationController _entrance;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
@@ -75,7 +76,17 @@ class _AddServiceSheetState extends State<AddServiceSheet>
     return math.max(1, collapsedTop - expandedTop);
   }
 
+  void dismiss() {
+    if (_closing) return;
+    _closing = true;
+    _entrance.reverse().whenComplete(() {
+      if (!mounted) return;
+      widget.onDismiss();
+    });
+  }
+
   void _onDrag(DragUpdateDetails details) {
+    if (_closing) return;
     final media = MediaQuery.of(context);
     final travel = _travel(media, media.size.height);
     setState(() {
@@ -93,9 +104,10 @@ class _AddServiceSheetState extends State<AddServiceSheet>
   }
 
   void _onDragEnd(DragEndDetails details) {
+    if (_closing) return;
     final velocity = details.velocity.pixelsPerSecond.dy;
     if (_dismissDrag > 96 || (velocity > 700 && _t < 0.15)) {
-      widget.onDismiss();
+      dismiss();
       return;
     }
     setState(() {
@@ -143,7 +155,7 @@ class _AddServiceSheetState extends State<AddServiceSheet>
         children: [
           Positioned.fill(
             child: GestureDetector(
-              onTap: widget.onDismiss,
+              onTap: dismiss,
               behavior: HitTestBehavior.opaque,
               child: const SizedBox.expand(),
             ),

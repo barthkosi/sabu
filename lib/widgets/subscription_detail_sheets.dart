@@ -1,12 +1,10 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'app_button.dart';
-import 'sheet_chrome.dart';
 
 class EditLine {
   final String label;
@@ -100,46 +98,43 @@ class SubscriptionDetailsSheet extends StatelessWidget {
     final start = item.billingDate == null
         ? ''
         : formatListDate(item.billingDate!);
-    return AnchoredSheet(
-      onDismiss: onBack,
-      child: Column(
-        spacing: 20,
-        children: [
-          _ServiceHeading(
-            name: item.name,
-            iconAsset: iconAsset,
-            iconFile: iconFile,
-          ),
-          Column(
-            children: [
-              _FactRow(
-                label: 'Price',
-                value: formatMoney(item.price, item.currencyCode),
-              ),
-              _FactRow(label: 'Category', value: item.category ?? ''),
-              _FactRow(label: 'Frequency', value: item.cycle),
-              _FactRow(label: 'Start Date', value: start),
-              _FactRow(label: 'Times Paid', value: '${item.timesPaid}'),
-              _FactRow(
-                label: 'Total Spent',
-                value: formatMoney(item.totalSpent, item.currencyCode),
-              ),
-              _FactRow(
-                label: 'Free Trial?',
-                value: item.freeTrial ? 'Yes' : 'No',
-              ),
-            ],
-          ),
-          _SheetButtons(
-            leftKey: 'details-back',
-            leftLabel: 'Back',
-            onLeft: onBack,
-            rightKey: 'details-continue',
-            rightLabel: 'Edit',
-            onRight: onContinue,
-          ),
-        ],
-      ),
+    return Column(
+      spacing: 20,
+      children: [
+        _ServiceHeading(
+          name: item.name,
+          iconAsset: iconAsset,
+          iconFile: iconFile,
+        ),
+        Column(
+          children: [
+            _FactRow(
+              label: 'Price',
+              value: formatMoney(item.price, item.currencyCode),
+            ),
+            _FactRow(label: 'Category', value: item.category ?? ''),
+            _FactRow(label: 'Frequency', value: item.cycle),
+            _FactRow(label: 'Start Date', value: start),
+            _FactRow(label: 'Times Paid', value: '${item.timesPaid}'),
+            _FactRow(
+              label: 'Total Spent',
+              value: formatMoney(item.totalSpent, item.currencyCode),
+            ),
+            _FactRow(
+              label: 'Free Trial?',
+              value: item.freeTrial ? 'Yes' : 'No',
+            ),
+          ],
+        ),
+        _SheetButtons(
+          leftKey: 'details-back',
+          leftLabel: 'Back',
+          onLeft: onBack,
+          rightKey: 'details-continue',
+          rightLabel: 'Edit',
+          onRight: onContinue,
+        ),
+      ],
     );
   }
 }
@@ -167,48 +162,45 @@ class HistoryDetailsSheet extends StatelessWidget {
     final start = entry.startDate == null
         ? ''
         : formatListDate(entry.startDate!);
-    return AnchoredSheet(
-      onDismiss: onDismiss,
-      child: Column(
-        spacing: 20,
-        children: [
-          _ServiceHeading(
-            name: entry.name,
-            iconAsset: iconAsset,
-            iconFile: iconFile,
-          ),
-          Column(
-            children: [
-              _FactRow(
-                label: 'Price',
-                value: formatMoney(entry.price, entry.currencyCode),
-              ),
-              _FactRow(label: 'Category', value: entry.category ?? ''),
-              _FactRow(label: 'Frequency', value: entry.cycle),
-              _FactRow(label: 'Date', value: formatListDate(entry.date)),
-              _FactRow(label: 'Start Date', value: start),
-              _FactRow(label: 'Times Paid', value: '${entry.timesPaid}'),
-              _FactRow(
-                label: 'Total Spent',
-                value: formatMoney(entry.totalSpent, entry.currencyCode),
-              ),
-              _FactRow(
-                label: 'Free Trial?',
-                value: entry.freeTrial ? 'Yes' : 'No',
-              ),
-            ],
-          ),
-          if (showActions)
-            _SheetButtons(
-              leftKey: 'history-details-back',
-              leftLabel: 'Back',
-              onLeft: onDismiss,
-              rightKey: 'history-edit',
-              rightLabel: 'Edit',
-              onRight: onEdit,
+    return Column(
+      spacing: 20,
+      children: [
+        _ServiceHeading(
+          name: entry.name,
+          iconAsset: iconAsset,
+          iconFile: iconFile,
+        ),
+        Column(
+          children: [
+            _FactRow(
+              label: 'Price',
+              value: formatMoney(entry.price, entry.currencyCode),
             ),
-        ],
-      ),
+            _FactRow(label: 'Category', value: entry.category ?? ''),
+            _FactRow(label: 'Frequency', value: entry.cycle),
+            _FactRow(label: 'Date', value: formatListDate(entry.date)),
+            _FactRow(label: 'Start Date', value: start),
+            _FactRow(label: 'Times Paid', value: '${entry.timesPaid}'),
+            _FactRow(
+              label: 'Total Spent',
+              value: formatMoney(entry.totalSpent, entry.currencyCode),
+            ),
+            _FactRow(
+              label: 'Free Trial?',
+              value: entry.freeTrial ? 'Yes' : 'No',
+            ),
+          ],
+        ),
+        if (showActions)
+          _SheetButtons(
+            leftKey: 'history-details-back',
+            leftLabel: 'Back',
+            onLeft: onDismiss,
+            rightKey: 'history-edit',
+            rightLabel: 'Edit',
+            onRight: onEdit,
+          ),
+      ],
     );
   }
 }
@@ -234,34 +226,31 @@ class ConfirmEditsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lines = editsBetween(before, after);
-    return AnchoredSheet(
-      onDismiss: onBack,
-      child: Column(
-        spacing: 20,
-        children: [
-          _ServiceHeading(
-            name: after.name,
-            iconAsset: iconAsset,
-            iconFile: iconFile,
-            message:
-                'You made these edits to \u201C${after.name}\u201D click confirm to save.',
-          ),
-          Column(
-            children: [
-              for (final line in lines)
-                _FactRow(label: line.label, value: line.value),
-            ],
-          ),
-          _SheetButtons(
-            leftKey: 'confirm-back',
-            leftLabel: 'Back',
-            onLeft: onBack,
-            rightKey: 'confirm-continue',
-            rightLabel: 'Continue',
-            onRight: onContinue,
-          ),
-        ],
-      ),
+    return Column(
+      spacing: 20,
+      children: [
+        _ServiceHeading(
+          name: after.name,
+          iconAsset: iconAsset,
+          iconFile: iconFile,
+          message:
+              'You made these edits to \u201C${after.name}\u201D click confirm to save.',
+        ),
+        Column(
+          children: [
+            for (final line in lines)
+              _FactRow(label: line.label, value: line.value),
+          ],
+        ),
+        _SheetButtons(
+          leftKey: 'confirm-back',
+          leftLabel: 'Back',
+          onLeft: onBack,
+          rightKey: 'confirm-continue',
+          rightLabel: 'Continue',
+          onRight: onContinue,
+        ),
+      ],
     );
   }
 }
@@ -281,43 +270,40 @@ class DeleteSubscriptionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final type = context.typography;
-    return AnchoredSheet(
-      onDismiss: onCancel,
-      child: Column(
-        spacing: 16,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Column(
-              spacing: 8,
-              children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: Text(
-                    'Delete $name?',
-                    textAlign: TextAlign.center,
-                    style: type.h2,
-                  ),
-                ),
-                Text(
-                  'This removes the subscription from your list. You can undo it right after.',
+    return Column(
+      spacing: 16,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 32),
+          child: Column(
+            spacing: 8,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: Text(
+                  'Delete $name?',
                   textAlign: TextAlign.center,
-                  style: type.bodyMd,
+                  style: type.h2,
                 ),
-              ],
-            ),
+              ),
+              Text(
+                'This removes the subscription from your list. You can undo it right after.',
+                textAlign: TextAlign.center,
+                style: type.bodyMd,
+              ),
+            ],
           ),
-          _SheetButtons(
-            leftKey: 'delete-cancel',
-            leftLabel: 'Cancel',
-            onLeft: onCancel,
-            rightKey: 'delete-confirm',
-            rightLabel: 'Delete',
-            onRight: onDelete,
-            rightVariant: AppButtonVariant.destructive,
-          ),
-        ],
-      ),
+        ),
+        _SheetButtons(
+          leftKey: 'delete-cancel',
+          leftLabel: 'Cancel',
+          onLeft: onCancel,
+          rightKey: 'delete-confirm',
+          rightLabel: 'Delete',
+          onRight: onDelete,
+          rightVariant: AppButtonVariant.destructive,
+        ),
+      ],
     );
   }
 }
@@ -371,71 +357,6 @@ class UndoToast extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class AnchoredSheet extends StatelessWidget {
-  final Widget child;
-  final VoidCallback onDismiss;
-
-  const AnchoredSheet({
-    super.key,
-    required this.child,
-    required this.onDismiss,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final media = MediaQuery.of(context);
-    final bottom = math.max(
-      media.viewPadding.bottom + 2,
-      media.viewInsets.bottom,
-    );
-    final maxHeight = media.size.height - media.viewPadding.top - 20 - bottom;
-    return Positioned.fill(
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: onDismiss,
-              behavior: HitTestBehavior.opaque,
-              child: const SizedBox.expand(),
-            ),
-          ),
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: bottom,
-            child: SlidingSheetPanel(
-              onDismiss: onDismiss,
-              builder: (handle) => ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: Material(
-                  color: colors.bgSecondary,
-                  borderRadius: BorderRadius.circular(32),
-                  clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      CustomScrollView(
-                        shrinkWrap: true,
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
-                            sliver: SliverToBoxAdapter(child: child),
-                          ),
-                        ],
-                      ),
-                      Positioned(top: 0, left: 0, right: 0, child: handle),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
