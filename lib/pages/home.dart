@@ -1,168 +1,636 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import '../models/catalog.dart';
+import '../models/subscription.dart';
+import '../services/gallery_image.dart';
+import '../state/subscription_scope.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
-import '../widgets/icon_button_base.dart';
+import '../theme/system_overlay.dart';
+import '../widgets/add_service_sheet.dart';
 import '../widgets/app_button.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../widgets/icon_button_base.dart';
+import '../widgets/sheet_chrome.dart';
+import '../widgets/subscription_detail_sheets.dart';
+import '../widgets/subscription_form_sheet.dart';
 
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+class HomePage extends StatefulWidget {
+  final bool openAddSheet;
+  final bool expandAddSheet;
+  final ServiceInfo? openService;
+  final FormSeed seed;
+  final Future<String?> Function() pickImage;
+  final int? viewIndex;
+  final bool editOpen;
+  final bool confirmOpen;
+  final Subscription? confirmDraft;
+  final int? deleteIndex;
+  final String? initialToast;
+
+  const HomePage({
+    super.key,
+    this.openAddSheet = false,
+    this.expandAddSheet = false,
+    this.openService,
+    this.seed = const FormSeed(),
+    this.pickImage = pickGalleryImage,
+    this.viewIndex,
+    this.editOpen = false,
+    this.confirmOpen = false,
+    this.confirmDraft,
+    this.deleteIndex,
+    this.initialToast,
+  });
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late bool _addOpen;
+  ServiceInfo? _service;
+  String? _imagePath;
+  int? _viewIndex;
+  int? _editingIndex;
+  FormSeed _formSeed = const FormSeed();
+  Subscription? _draft;
+  bool _confirming = false;
+  int? _deleteIndex;
+  String? _toast;
+  List<Subscription>? _undo;
+  var _opened = false;
+
+  bool get _sheetOpen =>
+      _addOpen ||
+      _service != null ||
+      _viewIndex != null ||
+      _confirming ||
+      _deleteIndex != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.openService;
+    _addOpen = widget.openAddSheet && widget.openService == null;
+    _deleteIndex = widget.deleteIndex;
+    _toast = widget.initialToast;
+    _viewIndex =
+        widget.editOpen || widget.confirmOpen || widget.deleteIndex != null
+        ? null
+        : widget.viewIndex;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_opened) return;
+    _opened = true;
+    final items = SubscriptionScope.of(context).items;
+    final index = widget.viewIndex;
+    if (index == null || index < 0 || index >= items.length) return;
+    if (widget.confirmOpen && widget.confirmDraft != null) {
+      _editingIndex = index;
+      _draft = widget.confirmDraft;
+      _confirming = true;
+      _viewIndex = null;
+      return;
+    }
+    if (widget.editOpen) {
+      final item = items[index];
+      _editingIndex = index;
+      _viewIndex = null;
+      _formSeed = seedFromSubscription(item);
+      _service = serviceForSubscription(item);
+      _imagePath = item.iconFile;
+    }
+  }
+
+  void _openAdd() {
+    setState(() {
+      _service = null;
+      _imagePath = null;
+      _addOpen = true;
+      _viewIndex = null;
+      _editingIndex = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _draft = null;
+    });
+  }
+
+  void _openDetails(int index) {
+    setState(() {
+      _viewIndex = index;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _addOpen = false;
+      _draft = null;
+    });
+  }
+
+  void _openEdit(int index) {
+    final item = SubscriptionScope.of(context).items[index];
+    setState(() {
+      _editingIndex = index;
+      _viewIndex = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _addOpen = false;
+      _formSeed = seedFromSubscription(item);
+      _service = serviceForSubscription(item);
+      _imagePath = item.iconFile;
+    });
+  }
+
+  void _openDelete(int index) {
+    setState(() {
+      _deleteIndex = index;
+      _viewIndex = null;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _addOpen = false;
+      _draft = null;
+    });
+  }
+
+  void _backFromEdit() {
+    setState(() {
+      _service = null;
+      _viewIndex = _editingIndex;
+      _editingIndex = null;
+      _confirming = false;
+    });
+  }
+
+  void _closeAdd() {
+    setState(() => _addOpen = false);
+  }
+
+  void _openService(ServiceInfo service, {String? imagePath}) {
+    setState(() {
+      _service = service;
+      _imagePath = imagePath;
+      _addOpen = false;
+    });
+  }
+
+  void _closeForm() {
+    setState(() {
+      _service = null;
+      _imagePath = null;
+      _addOpen = true;
+    });
+  }
+
+  void _onFormContinue(Subscription subscription) {
+    if (_editingIndex == null) {
+      SubscriptionScope.of(context).add(subscription);
+      setState(() {
+        _service = null;
+        _imagePath = null;
+        _addOpen = false;
+      });
+      return;
+    }
+    final current = SubscriptionScope.of(context).items[_editingIndex!];
+    if (editsBetween(current, subscription).isEmpty) {
+      _backFromEdit();
+      return;
+    }
+    setState(() {
+      _draft = subscription;
+      _confirming = true;
+      _service = null;
+    });
+  }
+
+  void _backToEdit() {
+    final draft = _draft;
+    if (draft == null) {
+      _backFromEdit();
+      return;
+    }
+    setState(() {
+      _confirming = false;
+      _formSeed = seedFromSubscription(draft);
+      _service = serviceForSubscription(draft);
+      _imagePath = draft.iconFile;
+    });
+  }
+
+  void _applyEdit() {
+    final index = _editingIndex;
+    final draft = _draft;
+    if (index == null || draft == null) return;
+    final store = SubscriptionScope.of(context);
+    final previous = List<Subscription>.of(store.items);
+    final next = List<Subscription>.of(store.items);
+    next[index] = draft;
+    store.replaceAll(next);
+    setState(() {
+      _service = null;
+      _confirming = false;
+      _editingIndex = null;
+      _viewIndex = null;
+      _draft = null;
+      _toast = 'Edits saved';
+      _undo = previous;
+    });
+  }
+
+  void _applyDelete() {
+    final index = _deleteIndex;
+    if (index == null) return;
+    final store = SubscriptionScope.of(context);
+    final previous = List<Subscription>.of(store.items);
+    final next = List<Subscription>.of(store.items)..removeAt(index);
+    store.replaceAll(next);
+    setState(() {
+      _deleteIndex = null;
+      _viewIndex = null;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _draft = null;
+      _toast = 'Subscription deleted';
+      _undo = previous;
+    });
+  }
+
+  void _undoLast() {
+    final previous = _undo;
+    if (previous == null) {
+      setState(() => _toast = null);
+      return;
+    }
+    SubscriptionScope.of(context).replaceAll(previous);
+    setState(() {
+      _undo = null;
+      _toast = null;
+      _viewIndex = null;
+      _editingIndex = null;
+      _service = null;
+      _confirming = false;
+      _deleteIndex = null;
+      _draft = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final type = context.typography;
     final colors = context.colors;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final type = context.typography;
+    final store = SubscriptionScope.of(context);
+    final subscriptions = store.items;
+    final countLabel = subscriptions.isEmpty
+        ? 'Subscriptions'
+        : 'Subscriptions - ${subscriptions.length}';
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemStatusBarContrastEnforced: false,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.light,
-        systemNavigationBarContrastEnforced: false,
-      ),
-      child: Scaffold(
-        backgroundColor: colors.bgPrimary,
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Custom app bar
-            Container(
-              color: colors.bgPrimary,
-              padding: const EdgeInsets.only(top: 12, left: 16, right: 16, bottom: 8),
-              child: SafeArea(
-                bottom: false,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return PopScope(
+      canPop: !_sheetOpen,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_confirming) {
+          _backToEdit();
+        } else if (_deleteIndex != null) {
+          setState(() => _deleteIndex = null);
+        } else if (_service != null && _editingIndex != null) {
+          _backFromEdit();
+        } else if (_service != null) {
+          _closeForm();
+        } else if (_viewIndex != null) {
+          setState(() => _viewIndex = null);
+        } else {
+          setState(() => _addOpen = false);
+        }
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: systemOverlay,
+        child: Scaffold(
+          backgroundColor: colors.bgPrimary,
+          resizeToAvoidBottomInset: false,
+          body: Stack(
+            children: [
+              Opacity(
+                opacity: _sheetOpen ? 0.5 : 1,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text('Sabu', style: type.h1),
-                    Row(
-                      spacing: 8,
-                      children: [
-                        IconButtonBase(
-                          onTap: () {},
-                          svgAsset: 'assets/icons/history.svg',
-                          backgroundColor: colors.bgSecondary,
-                          iconColor: colors.contentPrimary,
-                        ),
-                        IconButtonBase(
-                          onTap: () {},
-                          svgAsset: 'assets/icons/settings.svg',
-                          backgroundColor: colors.bgSecondary,
-                          iconColor: colors.contentPrimary,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Scrollable content
-            Expanded(
-              child: SingleChildScrollView(
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
-                  child: Column(
-                    spacing: 20,
-                    children: [
-                      // Page content goes here
-                      Container(
-                        padding: const EdgeInsets.only(top: 12, bottom: 32),
-                        width: double.infinity,   
-                        alignment: Alignment.center,                     
-                        child: Column(
-                          spacing: 8,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                              decoration: BoxDecoration(
-                                color: colors.bgSecondary,
-                                borderRadius: BorderRadius.circular(99),
+                    ColoredBox(
+                      color: colors.bgPrimary,
+                      child: SafeArea(
+                        bottom: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                          child: Row(
+                            spacing: 8,
+                            children: [
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 240,
+                                ),
+                                child: Text(
+                                  'Sabu',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.h1,
+                                ),
                               ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 4,
-                                children: [
-                                    Text('Due this Week', style: type.labelMd.copyWith(color: colors.contentPrimary)),
-                                    SvgPicture.asset(
-                                     'assets/icons/chevron-down.svg', // Path to your SVG asset
-                                      width: 20,
-                                      height: 20,
-                                      colorFilter: ColorFilter.mode(colors.contentPrimary, BlendMode.srcIn),
-                                        ),                                  
-                                 ]
+                              Expanded(
+                                child: Row(
+                                  spacing: 8,
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    IconButtonBase(
+                                      onTap: () {},
+                                      svgAsset: 'assets/icons/history.svg',
+                                      backgroundColor: colors.bgSecondary,
+                                      iconColor: colors.contentPrimary,
+                                    ),
+                                    IconButtonBase(
+                                      onTap: () {},
+                                      svgAsset: 'assets/icons/settings.svg',
+                                      backgroundColor: colors.bgSecondary,
+                                      iconColor: colors.contentPrimary,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            Text('\$223.45', style: type.display.copyWith(letterSpacing: -5.0)),
-                            
-                          ],
-                        )
+                            ],
+                          ),
+                        ),
                       ),
-                      SizedBox(
-                        width: double.infinity,
+                    ),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
                         child: Column(
-                          spacing: 16,
+                          spacing: 20,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              child: Row(
-                                spacing: 4,
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 12,
+                                bottom: 32,
+                              ),
+                              child: Column(
+                                spacing: 8,
                                 children: [
-                                  Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
-                                  Text('Sort', style: type.labelSm.copyWith(color: colors.contentPrimary)),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.bgSecondary,
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 4,
+                                      children: [
+                                        Text(
+                                          'Due This Week',
+                                          style: type.labelMd.copyWith(
+                                            color: colors.contentPrimary,
+                                          ),
+                                        ),
+                                        SvgPicture.asset(
+                                          'assets/icons/chevron-down.svg',
+                                          width: 20,
+                                          height: 20,
+                                          colorFilter: ColorFilter.mode(
+                                            colors.contentPrimary,
+                                            BlendMode.srcIn,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    formatDue(subscriptions),
+                                    textAlign: TextAlign.center,
+                                    style: type.display.copyWith(
+                                      height: 76.8 / 64,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                             Column(
-                              spacing: 8,
+                              spacing: 16,
                               children: [
-                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
-                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
-                                Text('Subscriptions - 5', style: type.labelLg.copyWith(color: colors.contentPrimary)),
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 8,
+                                    right: 12,
+                                  ),
+                                  child: Row(
+                                    spacing: 8,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          countLabel,
+                                          style: type.labelLg.copyWith(
+                                            color: colors.contentPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      Row(
+                                        spacing: 2,
+                                        children: [
+                                          SvgPicture.asset(
+                                            'assets/icons/sort.svg',
+                                            width: 16,
+                                            height: 16,
+                                            colorFilter: ColorFilter.mode(
+                                              colors.contentPrimary,
+                                              BlendMode.srcIn,
+                                            ),
+                                          ),
+                                          Text(
+                                            'Sort',
+                                            style: type.labelSm.copyWith(
+                                              color: colors.contentPrimary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (subscriptions.isEmpty)
+                                  SizedBox(
+                                    height: 240,
+                                    width: double.infinity,
+                                    child: Center(
+                                      child: Text(
+                                        'No Subscriptions',
+                                        textAlign: TextAlign.center,
+                                        style: type.labelMd.copyWith(
+                                          color: colors.contentPrimary
+                                              .withValues(alpha: 0.8),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Column(
+                                    spacing: 8,
+                                    children: [
+                                      for (
+                                        var index = 0;
+                                        index < subscriptions.length;
+                                        index++
+                                      )
+                                        ServiceRow(
+                                          key: ValueKey('subscription-$index'),
+                                          name: subscriptions[index].name,
+                                          iconAsset:
+                                              subscriptions[index].iconAsset,
+                                          iconFile:
+                                              subscriptions[index].iconFile,
+                                          iconFit: subscriptions[index].iconFit,
+                                          date:
+                                              subscriptions[index]
+                                                      .billingDate ==
+                                                  null
+                                              ? null
+                                              : formatListDate(
+                                                  subscriptions[index]
+                                                      .billingDate!,
+                                                ),
+                                          price: formatMoney(
+                                            subscriptions[index].price,
+                                            subscriptions[index].currencyCode,
+                                          ),
+                                          cycle: subscriptions[index].cycle,
+                                          onTap: () => _openDetails(index),
+                                          onLongPress: () => _openDelete(index),
+                                        ),
+                                    ],
+                                  ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      Column(
-                        spacing: 12,
-                        children: [
-                          AppButton(
-                            label: 'Primary',
-                            variant: AppButtonVariant.primary,
-                            width: AppButtonWidth.fill,
-                            onTap: () {},
-                          ),
-                          AppButton(
-                            label: 'Secondary',
-                            variant: AppButtonVariant.secondary,
-                            width: AppButtonWidth.fill,
-                            onTap: () {},
-                          ),
-                          AppButton(
-                            label: 'Destructive',
-                            variant: AppButtonVariant.destructive,
-                            width: AppButtonWidth.fill,
-                            onTap: () {},
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ],
+              if (!_sheetOpen)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: _AddButton(onTap: _openAdd),
+                ),
+              if (_addOpen)
+                AddServiceSheet(
+                  initialExpanded: widget.expandAddSheet,
+                  onSelect: _openService,
+                  onDismiss: _closeAdd,
+                  pickImage: widget.pickImage,
+                ),
+              if (_service != null)
+                SubscriptionFormSheet(
+                  service: _service!,
+                  imagePath: _imagePath,
+                  seed: _editingIndex != null ? _formSeed : widget.seed,
+                  onBack: _editingIndex != null ? _backFromEdit : _closeForm,
+                  onContinue: _onFormContinue,
+                ),
+              if (_viewIndex != null && _viewIndex! < subscriptions.length)
+                SubscriptionDetailsSheet(
+                  subscription: subscriptions[_viewIndex!],
+                  iconAsset: serviceForSubscription(
+                    subscriptions[_viewIndex!],
+                  ).heroIcon,
+                  iconFile: subscriptions[_viewIndex!].iconFile,
+                  onBack: () => setState(() => _viewIndex = null),
+                  onContinue: () => _openEdit(_viewIndex!),
+                ),
+              if (_confirming &&
+                  _draft != null &&
+                  _editingIndex != null &&
+                  _editingIndex! < subscriptions.length)
+                ConfirmEditsSheet(
+                  before: subscriptions[_editingIndex!],
+                  after: _draft!,
+                  iconAsset: serviceForSubscription(_draft!).heroIcon,
+                  iconFile: _draft!.iconFile,
+                  onBack: _backToEdit,
+                  onContinue: _applyEdit,
+                ),
+              if (_deleteIndex != null && _deleteIndex! < subscriptions.length)
+                DeleteSubscriptionSheet(
+                  name: subscriptions[_deleteIndex!].name,
+                  onCancel: () => setState(() => _deleteIndex = null),
+                  onDelete: _applyDelete,
+                ),
+              if (_toast != null)
+                Positioned(
+                  top: 76,
+                  left: 0,
+                  right: 0,
+                  child: Center(
+                    child: UndoToast(
+                      key: const Key('undo-toast'),
+                      message: _toast!,
+                      onUndo: _undoLast,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+class _AddButton extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _AddButton({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final bottom = MediaQuery.viewPaddingOf(context).bottom + 2;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [colors.bgPrimary.withValues(alpha: 0), colors.bgPrimary],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 20, 16, bottom),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: AppButton(
+            key: const Key('add-fab'),
+            label: '',
+            showLabel: false,
+            icon: SvgPicture.asset(
+              'assets/icons/plus-lg.svg',
+              width: 24,
+              height: 24,
+              colorFilter: ColorFilter.mode(
+                colors.contentInverse,
+                BlendMode.srcIn,
+              ),
+            ),
+            onTap: onTap,
+          ),
+        ),
+      ),
+    );
+  }
+}

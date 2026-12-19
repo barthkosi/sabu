@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_svg: ^2.3.0
+  image_picker: ^1.2.0
 
 dev_dependencies:
   flutter_test:
@@ -23,6 +24,8 @@ flutter:
   assets:
     - assets/icons/
     - assets/icons/settings.svg
+    - assets/wordmark/
+    - assets/services/
 
   fonts:
     - family: Inter
