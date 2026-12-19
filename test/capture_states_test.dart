@@ -350,7 +350,7 @@ void main() {
         HistoryPage(
           key: const Key('history-details'),
           now: frozenNow,
-          openEntryId: 'history-netflix',
+          openEntryId: 'pay-netflix-2026-8-15',
         ),
         store: SubscriptionStore()
           ..replaceAll(designedSubscriptions(), nextHistory: designedHistory()),
@@ -363,7 +363,7 @@ void main() {
         HistoryPage(
           key: const Key('history-edit'),
           now: frozenNow,
-          openEntryId: 'history-netflix',
+          openEntryId: 'pay-netflix-2026-8-15',
           editOpen: true,
         ),
         store: SubscriptionStore()

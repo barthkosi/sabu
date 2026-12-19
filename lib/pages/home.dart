@@ -196,6 +196,11 @@ class _HomePageState extends State<HomePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final store = SubscriptionScope.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      store.syncPayments(widget.now());
+    });
     if (_opened) return;
     _opened = true;
     final items = SubscriptionScope.of(context).items;
@@ -323,7 +328,6 @@ class _HomePageState extends State<HomePage> {
     final current = SubscriptionScope.of(context).items[_editingIndex!];
     final drafted = subscription.copyWith(
       id: current.id,
-      startDate: current.startDate,
       timesPaid: current.timesPaid,
     );
     if (editsBetween(current, drafted).isEmpty) {
@@ -440,7 +444,7 @@ class _HomePageState extends State<HomePage> {
     final type = context.typography;
     final store = SubscriptionScope.of(context);
     final subscriptions = store.items;
-    final visible = sortedIndexes(subscriptions, _sort);
+    final visible = sortedIndexes(subscriptions, _sort, now: widget.now());
     final countLabel = subscriptions.isEmpty
         ? 'Subscriptions'
         : 'Subscriptions - ${subscriptions.length}';
@@ -645,15 +649,15 @@ class _HomePageState extends State<HomePage> {
                                           iconFile:
                                               subscriptions[index].iconFile,
                                           iconFit: subscriptions[index].iconFit,
-                                          date:
-                                              subscriptions[index]
-                                                      .billingDate ==
-                                                  null
-                                              ? null
-                                              : formatListDate(
-                                                  subscriptions[index]
-                                                      .billingDate!,
-                                                ),
+                                          date: () {
+                                            final due = nextDueDate(
+                                              subscriptions[index],
+                                              widget.now(),
+                                            );
+                                            return due == null
+                                                ? null
+                                                : formatListDate(due);
+                                          }(),
                                           price: formatMoney(
                                             subscriptions[index].price,
                                             subscriptions[index].currencyCode,

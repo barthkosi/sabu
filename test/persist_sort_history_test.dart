@@ -48,9 +48,10 @@ void main() {
 
       final first = SubscriptionStore();
       await first.attachDisk(SubscriptionStorage(dir));
-      expect(first.items, hasLength(5));
-      expect(File('${dir.path}/sabu_store.json').existsSync(), isTrue);
+      expect(first.items, isEmpty);
+      expect(first.history, isEmpty);
 
+      first.replaceAll(designedSubscriptions());
       first.add(
         Subscription(
           name: 'Custom Cam',
@@ -100,6 +101,15 @@ void main() {
     },
   );
 
+  test('a missing store file starts with no subscriptions', () async {
+    final dir = await Directory.systemTemp.createTemp('sabu-clean');
+    addTearDown(() => dir.delete(recursive: true));
+    final store = SubscriptionStore();
+    await store.attachDisk(SubscriptionStorage(dir));
+    expect(store.items, isEmpty);
+    expect(store.history, isEmpty);
+  });
+
   test(
     'saved empty data is not replaced by the designed sample list',
     () async {
@@ -118,7 +128,9 @@ void main() {
   testWidgets('sort menu reorders the home list', (tester) async {
     await usePhone(tester);
     final store = SubscriptionStore()..replaceAll(designedSubscriptions());
-    await tester.pumpWidget(app(const HomePage(), store: store));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 1)), store: store),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Due Date'), findsOneWidget);
@@ -262,17 +274,16 @@ void main() {
           .opacity,
       1,
     );
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('19 Aug, 2026'), findsOneWidget);
+    expect(find.text('Today'), findsNothing);
     expect(find.text('15 Aug, 2026'), findsWidgets);
     expect(find.text('9 Aug, 2026'), findsWidgets);
     expect(find.text('2 Aug, 2026'), findsWidgets);
 
-    await tester.tap(find.byKey(const Key('history-history-netflix')));
+    await tester.tap(find.byKey(const Key('history-pay-netflix-2026-8-15')));
     await tester.pumpAndSettle();
     expect(find.text('Date'), findsOneWidget);
     expect(find.text('Start Date'), findsOneWidget);
-    expect(find.text('15 Mar, 2026'), findsOneWidget);
+    expect(find.text('15 Mar, 2026'), findsWidgets);
     expect(find.text('Times Paid'), findsOneWidget);
     expect(find.text('6'), findsOneWidget);
     expect(find.text('\$59.94'), findsOneWidget);
@@ -293,7 +304,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('history-button')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('history-history-netflix')));
+    await tester.tap(find.byKey(const Key('history-pay-netflix-2026-8-15')));
     await tester.pumpAndSettle();
     expect(find.text('Netflix'), findsWidgets);
     expect(find.byKey(const Key('history-details-back')), findsNothing);
@@ -304,11 +315,12 @@ void main() {
     await usePhone(tester);
     final store = SubscriptionStore()
       ..replaceAll(designedSubscriptions(), nextHistory: designedHistory());
+    store.syncPayments(DateTime(2026, 8, 19));
     await tester.pumpWidget(
       app(
         HistoryPage(
           now: () => DateTime(2026, 8, 19),
-          openEntryId: 'history-netflix',
+          openEntryId: 'pay-netflix-2026-8-15',
         ),
         store: store,
       ),
@@ -333,10 +345,13 @@ void main() {
         currencyCode: 'USD',
         cycle: 'Monthly',
         billingDate: DateTime(2026, 8, 1),
+        startDate: DateTime(2026, 8, 1),
         iconAsset: 'assets/services/add_custom.png',
       ),
     );
-    await tester.pumpWidget(app(const HomePage(), store: store));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 1)), store: store),
+    );
     await tester.pumpAndSettle();
 
     final names = tester
@@ -355,7 +370,6 @@ void main() {
         )
         .toList();
     expect(names.first, 'Early Cam');
-    expect(store.items.first.name, 'Early Cam');
   });
 
   testWidgets('history uses a page transition and the sheet slides up', (
@@ -404,7 +418,7 @@ void main() {
       app(
         HistoryPage(
           now: () => DateTime(2026, 8, 19),
-          openEntryId: 'history-netflix',
+          openEntryId: 'pay-netflix-2026-8-15',
         ),
         store: store,
       ),
@@ -436,7 +450,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('History'), findsOneWidget);
 
-    final gesture = await tester.startGesture(const Offset(5, 420));
+    final gesture = await tester.startGesture(const Offset(5, 100));
     await gesture.moveBy(const Offset(320, 0));
     await gesture.up();
     await tester.pumpAndSettle();

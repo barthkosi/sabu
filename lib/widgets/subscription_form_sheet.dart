@@ -40,7 +40,7 @@ FormSeed seedFromSubscription(Subscription item) {
   return FormSeed(
     price: item.price.toStringAsFixed(2),
     category: item.category,
-    startDate: item.billingDate,
+    startDate: item.startedOn,
     freeTrial: item.freeTrial,
     trialStart: item.trialStart,
     trialEnd: item.trialEnd,

@@ -159,9 +159,13 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final store = SubscriptionScope.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      store.syncPayments(widget.now());
+    });
     if (_opened) return;
     _opened = true;
-    final store = SubscriptionScope.of(context);
     final entry = _entryById(store, widget.openEntryId);
     if (entry == null) return;
     if (widget.confirmOpen && widget.confirmDraft != null) {
@@ -243,7 +247,6 @@ class _HistoryPageState extends State<HistoryPage> {
     if (current == null) return;
     final drafted = subscription.copyWith(
       id: current.id,
-      startDate: current.startDate,
       timesPaid: current.timesPaid,
     );
     if (editsBetween(current, drafted).isEmpty) {
