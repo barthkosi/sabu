@@ -26,6 +26,7 @@ flutter:
     - assets/icons/
     - assets/icons/settings.svg
     - assets/icons/chevron-left.svg
+    - assets/icon/launch_logo.png
     - assets/wordmark/
     - assets/services/
 
@@ -46,7 +47,7 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   image_path: "assets/icon/app_icon.png"
   adaptive_icon_background: "#141414"
-  adaptive_icon_foreground: "assets/icon/app_icon.png"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
   adaptive_icon_foreground_inset: 0
   min_sdk_android: 21
   web:

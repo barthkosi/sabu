@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
 import '../theme/system_overlay.dart';
 import 'home.dart';
@@ -42,17 +41,17 @@ class _SplashPageState extends State<SplashPage> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final side = MediaQuery.sizeOf(context).shortestSide;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemOverlay,
       child: Scaffold(
         backgroundColor: colors.bgPrimary,
         body: Center(
-          child: SvgPicture.asset(
-            'assets/wordmark/sabu.svg',
-            colorFilter: ColorFilter.mode(
-              colors.contentPrimary,
-              BlendMode.srcIn,
-            ),
+          child: Image.asset(
+            'assets/icon/launch_logo.png',
+            width: side,
+            height: side,
+            fit: BoxFit.contain,
           ),
         ),
       ),
