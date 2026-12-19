@@ -294,7 +294,10 @@ class _ServiceRowState extends State<ServiceRow> {
   var _held = false;
 
   void _setHeld(bool value) {
-    if (widget.onLongPress == null || _held == value) return;
+    if ((widget.onTap == null && widget.onLongPress == null) ||
+        _held == value) {
+      return;
+    }
     setState(() => _held = value);
   }
 
@@ -302,109 +305,105 @@ class _ServiceRowState extends State<ServiceRow> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final type = context.typography;
-    return GestureDetector(
-      onTap: widget.onTap,
-      onLongPressStart: widget.onLongPress == null
-          ? null
-          : (_) => _setHeld(true),
-      onLongPressEnd: widget.onLongPress == null
-          ? null
-          : (_) => _setHeld(false),
-      onLongPressCancel: widget.onLongPress == null
-          ? null
-          : () => _setHeld(false),
-      onLongPress: widget.onLongPress,
-      child: AnimatedScale(
-        scale: _held ? 0.8 : 1,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOut,
-        child: Stack(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: colors.bgSecondary,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                spacing: 8,
-                children: [
-                  Expanded(
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                            color: colors.bgPrimary,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: widget.iconFile == null
-                              ? Image.asset(
-                                  widget.iconAsset,
-                                  fit: widget.iconFit,
-                                )
-                              : Image.file(
-                                  File(widget.iconFile!),
-                                  fit: BoxFit.cover,
-                                ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            spacing: 4,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                widget.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.labelMd.copyWith(
-                                  color: colors.contentPrimary,
-                                ),
-                              ),
-                              if (widget.date != null)
-                                Text(widget.date!, style: type.labelSm),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (widget.price != null)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Column(
-                        spacing: 4,
-                        crossAxisAlignment: CrossAxisAlignment.end,
+    return Listener(
+      onPointerDown: (_) => _setHeld(true),
+      onPointerUp: (_) => _setHeld(false),
+      onPointerCancel: (_) => _setHeld(false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: AnimatedScale(
+          scale: _held ? 0.92 : 1,
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
+          child: Stack(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: colors.bgSecondary,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        spacing: 8,
                         children: [
-                          Text(
-                            widget.price!,
-                            style: type.labelMd.copyWith(
-                              color: colors.contentPrimary,
+                          Container(
+                            width: 44,
+                            height: 44,
+                            clipBehavior: Clip.antiAlias,
+                            decoration: BoxDecoration(
+                              color: colors.bgPrimary,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: widget.iconFile == null
+                                ? Image.asset(
+                                    widget.iconAsset,
+                                    fit: widget.iconFit,
+                                  )
+                                : Image.file(
+                                    File(widget.iconFile!),
+                                    fit: BoxFit.cover,
+                                  ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              spacing: 4,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  widget.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.labelMd.copyWith(
+                                    color: colors.contentPrimary,
+                                  ),
+                                ),
+                                if (widget.date != null)
+                                  Text(widget.date!, style: type.labelSm),
+                              ],
                             ),
                           ),
-                          if (widget.cycle != null)
-                            Text(widget.cycle!, style: type.labelSm),
                         ],
                       ),
                     ),
-                ],
+                    if (widget.price != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Column(
+                          spacing: 4,
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              widget.price!,
+                              style: type.labelMd.copyWith(
+                                color: colors.contentPrimary,
+                              ),
+                            ),
+                            if (widget.cycle != null)
+                              Text(widget.cycle!, style: type.labelSm),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            if (_held)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.bgPrimary.withValues(alpha: 0.22),
-                      borderRadius: BorderRadius.circular(16),
+              if (_held)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.bgPrimary.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

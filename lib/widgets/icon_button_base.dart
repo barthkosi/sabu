@@ -38,7 +38,7 @@ class _IconButtonBaseState extends State<IconButtonBase> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedScale(
-          scale: _pressed ? 0.8 : 1,
+          scale: _pressed ? 0.92 : 1,
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
           child: Stack(

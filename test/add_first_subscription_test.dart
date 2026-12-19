@@ -168,12 +168,28 @@ void main() {
     expect(find.text('Popular'), findsNothing);
     expect(find.byKey(const ValueKey('popular-prime')), findsNothing);
     expect(find.text('Amazon Prime Video'), findsOneWidget);
+    expect(find.text('Add Custom'), findsOneWidget);
     expect(find.text('ChatGPT'), findsNothing);
-    expect(find.text('Netflix'), findsNothing);
+    expect(find.byKey(const ValueKey('service-netflix')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('service-search')), 'Netflix');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('service-netflix')), findsOneWidget);
+    expect(find.byKey(const ValueKey('service-nextflix')), findsNothing);
+    expect(find.text('Add Custom'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('service-search')),
+      'no-such-service',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Add Custom'), findsOneWidget);
+    expect(find.byKey(const ValueKey('service-netflix')), findsNothing);
 
     await tester.enterText(find.byKey(const Key('service-search')), 'x');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('service-x')), findsOneWidget);
+    expect(find.text('Add Custom'), findsOneWidget);
     expect(find.text('Popular'), findsNothing);
   });
 
@@ -216,7 +232,9 @@ void main() {
     expect(find.byKey(const Key('add-sheet')), findsOneWidget);
   });
 
-  testWidgets('add custom opens the gallery before the form', (tester) async {
+  testWidgets('add custom opens the form and the icon opens the gallery', (
+    tester,
+  ) async {
     await usePhone(tester);
     var calls = 0;
     await tester.pumpWidget(
@@ -233,9 +251,29 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('service-add-custom')));
     await tester.pumpAndSettle();
+    expect(calls, 0);
+    expect(find.text('Add Custom'), findsOneWidget);
+    expect(find.text('Free Trial?'), findsOneWidget);
+    expect(find.text('Popular'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('custom-icon')));
+    await tester.pumpAndSettle();
     expect(calls, 1);
-    expect(find.text('Free Trial?'), findsNothing);
-    expect(find.text('Popular'), findsOneWidget);
+    expect(find.text('Free Trial?'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('custom-icon')));
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+
+    await tester.tap(find.byKey(const Key('custom-name')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('custom-name-field')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('custom-name-field')),
+      'Studio Pass',
+    );
+    await tester.pump();
+    expect(find.text('Studio Pass'), findsOneWidget);
   });
 
   testWidgets('a stored subscription is listed with its billing date', (

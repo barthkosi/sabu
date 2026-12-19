@@ -160,6 +160,7 @@ class _HomePageState extends State<HomePage> {
             : () => _closeSheet(_closeForm),
         onContinue: _onFormContinue,
         submitLabel: _editingIndex != null ? 'Save' : 'Continue',
+        pickImage: widget.pickImage,
       );
     }
     final index = _viewIndex;
@@ -704,6 +705,7 @@ class _HomePageState extends State<HomePage> {
                           onBack: _closeForm,
                           onContinue: _onFormContinue,
                           submitLabel: 'Continue',
+                          pickImage: widget.pickImage,
                         )
                       : null,
                 ),

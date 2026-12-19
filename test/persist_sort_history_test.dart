@@ -237,6 +237,31 @@ void main() {
     await tester.tap(find.byKey(const Key('history-button')));
     await tester.pumpAndSettle();
     expect(find.text('History'), findsOneWidget);
+    final back = find.byKey(const Key('history-back'));
+    final backPress = await tester.startGesture(tester.getCenter(back));
+    await tester.pump();
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: back, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      0.6,
+    );
+    expect(
+      find.descendant(of: back, matching: find.byType(AnimatedScale)),
+      findsNothing,
+    );
+    await backPress.cancel();
+    await tester.pump();
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(of: back, matching: find.byType(Opacity)),
+          )
+          .opacity,
+      1,
+    );
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('19 Aug, 2026'), findsOneWidget);
     expect(find.text('15 Aug, 2026'), findsWidgets);

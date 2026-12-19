@@ -195,7 +195,7 @@ void main() {
     final pressed = tester.widget<AnimatedScale>(
       find.descendant(of: fab, matching: find.byType(AnimatedScale)),
     );
-    expect(pressed.scale, 0.8);
+    expect(pressed.scale, 0.92);
     expect(
       find.descendant(of: fab, matching: find.byType(DecoratedBox)),
       findsWidgets,
@@ -259,16 +259,28 @@ void main() {
 
     final card = find.byKey(const ValueKey('subscription-2'));
     final gesture = await tester.startGesture(tester.getCenter(card));
-    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 140));
+    final pressed = tester.widget<AnimatedScale>(
+      find.descendant(of: card, matching: find.byType(AnimatedScale)),
+    );
+    expect(pressed.scale, 0.92);
+    expect(find.text('Delete Netflix?'), findsNothing);
+
+    await tester.pump(kLongPressTimeout);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Netflix?'), findsOneWidget);
     final held = tester.widget<AnimatedScale>(
       find.descendant(of: card, matching: find.byType(AnimatedScale)),
     );
-    expect(held.scale, 0.8);
+    expect(held.scale, 0.92);
 
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(find.text('Delete Netflix?'), findsOneWidget);
+    final released = tester.widget<AnimatedScale>(
+      find.descendant(of: card, matching: find.byType(AnimatedScale)),
+    );
+    expect(released.scale, 1);
   });
 
   testWidgets('undo toast enters from the top', (tester) async {
