@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/painting.dart';
 
 class Subscription {
@@ -265,6 +267,76 @@ bool sameDay(DateTime a, DateTime b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
 }
 
+DateTime dateOnly(DateTime value) {
+  return DateTime(value.year, value.month, value.day);
+}
+
+int _daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
+
+DateTime addMonthsClamped(DateTime anchor, int months) {
+  final total = anchor.month - 1 + months;
+  final year = anchor.year + total ~/ 12;
+  final month = total % 12 + 1;
+  final day = math.min(anchor.day, _daysInMonth(year, month));
+  return DateTime(year, month, day);
+}
+
+DateTime occurrenceAt(DateTime anchor, String cycle, int index) {
+  final start = dateOnly(anchor);
+  if (index <= 0) return start;
+  return switch (cycle) {
+    'Weekly' => start.add(Duration(days: 7 * index)),
+    'Quarterly' => addMonthsClamped(start, 3 * index),
+    'Yearly' => addMonthsClamped(start, 12 * index),
+    _ => addMonthsClamped(start, index),
+  };
+}
+
+DateTime? billingAnchor(Subscription item) {
+  if (item.freeTrial && item.trialEnd != null) {
+    return dateOnly(item.trialEnd!);
+  }
+  final start = item.startDate ?? item.billingDate;
+  return start == null ? null : dateOnly(start);
+}
+
+/// Next charge on or after [now]. A due date that falls today is still due today.
+DateTime? nextDueDate(Subscription item, DateTime now) {
+  final anchor = billingAnchor(item);
+  if (anchor == null) return null;
+  final today = dateOnly(now);
+  if (!anchor.isBefore(today)) return anchor;
+  var index = 0;
+  var due = anchor;
+  while (due.isBefore(today)) {
+    index += 1;
+    due = occurrenceAt(anchor, item.cycle, index);
+    if (index > 10000) break;
+  }
+  return due;
+}
+
+/// Due dates that have already passed. Today is not logged until the next day.
+List<DateTime> passedDueDates(Subscription item, DateTime now) {
+  final anchor = billingAnchor(item);
+  if (anchor == null) return const [];
+  final today = dateOnly(now);
+  final dates = <DateTime>[];
+  var index = 0;
+  var due = anchor;
+  while (due.isBefore(today)) {
+    dates.add(due);
+    index += 1;
+    due = occurrenceAt(anchor, item.cycle, index);
+    if (index > 10000) break;
+  }
+  return dates;
+}
+
+String paymentHistoryId(String subscriptionId, DateTime due) {
+  return 'pay-$subscriptionId-${due.year}-${due.month}-${due.day}';
+}
+
 const monthLabels = [
   'Jan',
   'Feb',
@@ -328,15 +400,20 @@ String sortLabel(SubscriptionSort sort) {
   };
 }
 
-List<int> sortedIndexes(List<Subscription> items, SubscriptionSort sort) {
+List<int> sortedIndexes(
+  List<Subscription> items,
+  SubscriptionSort sort, {
+  DateTime? now,
+}) {
   final indexes = [for (var i = 0; i < items.length; i++) i];
   switch (sort) {
     case SubscriptionSort.none:
       return indexes;
     case SubscriptionSort.dueDate:
+      final today = now ?? DateTime.now();
       indexes.sort((a, b) {
-        final left = items[a].billingDate;
-        final right = items[b].billingDate;
+        final left = nextDueDate(items[a], today);
+        final right = nextDueDate(items[b], today);
         if (left == null && right == null) return a.compareTo(b);
         if (left == null) return 1;
         if (right == null) return -1;

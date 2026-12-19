@@ -95,9 +95,9 @@ class SubscriptionDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = subscription;
-    final start = item.billingDate == null
+    final start = item.startedOn == null
         ? ''
-        : formatListDate(item.billingDate!);
+        : formatListDate(item.startedOn!);
     return Column(
       spacing: 20,
       children: [

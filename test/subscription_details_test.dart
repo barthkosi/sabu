@@ -40,7 +40,9 @@ void main() {
   testWidgets('view, edit, confirm, undo, delete, and undo', (tester) async {
     await usePhone(tester);
     final store = seeded();
-    await tester.pumpWidget(app(const HomePage(), store: store));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: store),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Subscriptions - 5'), findsOneWidget);
@@ -57,7 +59,7 @@ void main() {
     expect(find.text('\$59.94'), findsOneWidget);
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.text('No'), findsOneWidget);
-    expect(find.text('15 Aug, 2026'), findsWidgets);
+    expect(find.text('15 Mar, 2026'), findsOneWidget);
     expect(find.text('Back'), findsOneWidget);
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Continue'), findsNothing);
@@ -66,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('price-field')), findsOneWidget);
     expect(find.text('Entertainment'), findsOneWidget);
-    expect(find.text('15-08-2026'), findsOneWidget);
+    expect(find.text('15-03-2026'), findsOneWidget);
     expect(find.text('End Date'), findsNothing);
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Continue'), findsNothing);
@@ -137,7 +139,9 @@ void main() {
 
   testWidgets('outside tap slides the details sheet down', (tester) async {
     await usePhone(tester);
-    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: seeded()),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('subscription-2')));
@@ -159,7 +163,9 @@ void main() {
     tester,
   ) async {
     await usePhone(tester);
-    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: seeded()),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('subscription-2')));
@@ -185,7 +191,9 @@ void main() {
 
   testWidgets('buttons shrink and darken while pressed', (tester) async {
     await usePhone(tester);
-    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: seeded()),
+    );
     await tester.pumpAndSettle();
 
     final fab = find.byKey(const Key('add-fab'));
@@ -212,7 +220,9 @@ void main() {
 
   testWidgets('due dates dim while the finger is down', (tester) async {
     await usePhone(tester);
-    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: seeded()),
+    );
     await tester.pumpAndSettle();
 
     final sort = find.byKey(const Key('sort-button'));
@@ -254,7 +264,9 @@ void main() {
 
   testWidgets('holding a subscription card shrinks it', (tester) async {
     await usePhone(tester);
-    await tester.pumpWidget(app(const HomePage(), store: seeded()));
+    await tester.pumpWidget(
+      app(HomePage(now: () => DateTime(2026, 8, 19)), store: seeded()),
+    );
     await tester.pumpAndSettle();
 
     final card = find.byKey(const ValueKey('subscription-2'));
