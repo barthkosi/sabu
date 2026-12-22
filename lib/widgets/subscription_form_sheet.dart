@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -7,8 +5,10 @@ import '../models/catalog.dart';
 import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import '../services/gallery_image.dart';
 import 'app_button.dart';
 import 'sheet_chrome.dart';
+import 'stored_icon_image.dart';
 
 class FormSeed {
   final String price;
@@ -59,7 +59,7 @@ class SubscriptionFormSheet extends StatefulWidget {
   final VoidCallback onBack;
   final ValueChanged<Subscription> onContinue;
   final String submitLabel;
-  final Future<String?> Function()? pickImage;
+  final PickImage? pickImage;
 
   const SubscriptionFormSheet({
     super.key,
@@ -128,7 +128,7 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
   Future<void> _pickCustomImage() async {
     final pick = widget.pickImage;
     if (pick == null) return;
-    final path = await pick();
+    final path = await pick(context);
     if (!mounted || path == null) return;
     setState(() => _imagePath = path);
   }
@@ -378,7 +378,7 @@ class _FormBody extends StatelessWidget {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: imagePath != null
-                      ? Image.file(File(imagePath!), fit: BoxFit.cover)
+                      ? StoredIconImage(path: imagePath!)
                       : service.id == addCustom.id
                       ? Center(
                           child: SvgPicture.asset(

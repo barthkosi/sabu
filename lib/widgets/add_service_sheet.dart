@@ -14,7 +14,7 @@ class AddServiceSheet extends StatefulWidget {
   final bool initialExpanded;
   final ServiceChosen onSelect;
   final VoidCallback onDismiss;
-  final Future<String?> Function() pickImage;
+  final Future<String?> Function(BuildContext context) pickImage;
   final Widget? form;
   final VoidCallback? onFormBack;
 

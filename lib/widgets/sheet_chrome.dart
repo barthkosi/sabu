@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import 'stored_icon_image.dart';
 
 const sheetHandleColor = Color(0x14FFFFFF);
 
@@ -409,10 +409,7 @@ class _ServiceRowState extends State<ServiceRow> {
                                     widget.iconAsset,
                                     fit: widget.iconFit,
                                   )
-                                : Image.file(
-                                    File(widget.iconFile!),
-                                    fit: BoxFit.cover,
-                                  ),
+                                : StoredIconImage(path: widget.iconFile!),
                           ),
                           Expanded(
                             child: Column(

@@ -69,7 +69,7 @@ void main() {
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Popular'), findsOneWidget);
     expect(find.text('Netflix'), findsOneWidget);
-    expect(find.text('Nextflix'), findsOneWidget);
+    expect(find.text('Nextflix'), findsNothing);
     expect(find.text('Amazon Prime Video'), findsOneWidget);
     expect(find.text('X'), findsOneWidget);
 
@@ -248,7 +248,7 @@ void main() {
       app(
         HomePage(
           openAddSheet: true,
-          pickImage: () async {
+          pickImage: (context) async {
             calls += 1;
             return null;
           },

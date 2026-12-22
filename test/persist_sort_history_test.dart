@@ -67,7 +67,13 @@ void main() {
       await first.persist();
       final added = first.items.firstWhere((item) => item.name == 'Custom Cam');
       expect(added.iconFile, isNot(image.path));
-      expect(File(added.iconFile!).existsSync(), isTrue);
+      expect(added.iconFile, startsWith('custom_icons/'));
+      expect(
+        File(
+          SubscriptionStorage(dir).resolveIconPath(added.iconFile!),
+        ).existsSync(),
+        isTrue,
+      );
 
       final edited = List<Subscription>.of(first.items);
       final netflixIndex = edited.indexWhere((item) => item.id == 'netflix');
@@ -94,8 +100,13 @@ void main() {
       final restored = second.items.firstWhere(
         (item) => item.name == 'Custom Cam',
       );
-      expect(restored.iconFile, isNotNull);
-      expect(File(restored.iconFile!).existsSync(), isTrue);
+      expect(restored.iconFile, startsWith('custom_icons/'));
+      expect(
+        File(
+          SubscriptionStorage(dir).resolveIconPath(restored.iconFile!),
+        ).existsSync(),
+        isTrue,
+      );
       expect(second.history.any((entry) => entry.name == 'Chowdeck'), isTrue);
       expect(second.subscriptionById('chowdeck'), isNull);
     },

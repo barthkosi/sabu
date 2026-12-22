@@ -81,7 +81,6 @@ class SubscriptionStore extends ChangeNotifier {
   Future<void> _writeDisk() async {
     final disk = storage;
     if (disk == null) return;
-    disk.saveSync(StoredState(subscriptions: items, history: history));
     var changed = false;
     for (var i = 0; i < items.length; i++) {
       final path = items[i].iconFile;
@@ -92,10 +91,17 @@ class SubscriptionStore extends ChangeNotifier {
         changed = true;
       }
     }
-    if (changed) {
-      _syncHistory();
-      notifyListeners();
+    if (changed) _syncHistory();
+    for (var i = 0; i < history.length; i++) {
+      final path = history[i].iconFile;
+      if (path == null) continue;
+      final stored = await disk.persistImage(path);
+      if (stored != path) {
+        history[i] = history[i].copyWith(iconFile: stored);
+        changed = true;
+      }
     }
+    if (changed) notifyListeners();
     await disk.save(StoredState(subscriptions: items, history: history));
   }
 
@@ -161,11 +167,7 @@ class SubscriptionStore extends ChangeNotifier {
           continue;
         }
         history.add(
-          HistoryEntry.fromSubscription(
-            items[i],
-            id: stableId,
-            date: due,
-          ),
+          HistoryEntry.fromSubscription(items[i], id: stableId, date: due),
         );
         changed = true;
       }
@@ -175,10 +177,7 @@ class SubscriptionStore extends ChangeNotifier {
     history.removeWhere((entry) {
       final item = live[entry.subscriptionId];
       if (item == null) return false;
-      return !passedDueDates(
-        item,
-        now,
-      ).any((due) => sameDay(due, entry.date));
+      return !passedDueDates(item, now).any((due) => sameDay(due, entry.date));
     });
     if (history.length != before) changed = true;
     if (!changed) return;

@@ -27,7 +27,6 @@ flutter:
     - assets/icons/settings.svg
     - assets/icons/chevron-left.svg
     - assets/icon/launch_logo.png
-    - assets/wordmark/
     - assets/services/
 
   fonts:
