@@ -45,6 +45,11 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Android release signing
+android/app/sabu-release.jks
+android/sabu-signing.properties
+*.jks
+
 # AI agent configuration
 agents.md
 tasks/

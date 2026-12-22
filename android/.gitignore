@@ -12,4 +12,4 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
-!app/sabu-release.jks
+sabu-signing.properties
