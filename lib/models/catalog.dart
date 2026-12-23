@@ -33,14 +33,14 @@ const netflix = ServiceInfo(
   id: 'netflix',
   name: 'Netflix',
   rowIcon: 'assets/services/netflix.png',
-  heroIcon: 'assets/services/netflix_popular.jpg',
+  heroIcon: 'assets/services/netflix.png',
 );
 
 const prime = ServiceInfo(
   id: 'prime',
   name: 'Amazon Prime Video',
   rowIcon: 'assets/services/prime.png',
-  heroIcon: 'assets/services/prime_popular.jpg',
+  heroIcon: 'assets/services/prime.png',
   aliases: ['Prime', 'Amazon Prime', 'Amazon'],
 );
 
@@ -48,7 +48,7 @@ const figma = ServiceInfo(
   id: 'figma',
   name: 'Figma',
   rowIcon: 'assets/services/figma.png',
-  heroIcon: 'assets/services/figma_popular.png',
+  heroIcon: 'assets/services/figma.png',
 );
 
 const xService = ServiceInfo(
@@ -117,13 +117,6 @@ const youtube = ServiceInfo(
   aliases: ['YouTube', 'Youtube'],
 );
 
-const nextflix = ServiceInfo(
-  id: 'nextflix',
-  name: 'Nextflix',
-  rowIcon: 'assets/services/netflix.png',
-  heroIcon: 'assets/services/netflix_popular.jpg',
-);
-
 const popularServices = [netflix, prime, figma, xService];
 
 const allServices = [
@@ -137,14 +130,13 @@ const allServices = [
   duolingo,
   figma,
   icloud,
-  nextflix,
   spotify,
   youtube,
 ];
 
 ServiceInfo serviceForSubscription(Subscription item) {
   for (final service in allServices) {
-    if (service.id == 'add-custom' || service.id == 'nextflix') continue;
+    if (service.id == 'add-custom') continue;
     if (service.name == item.name) return service;
   }
   return ServiceInfo(

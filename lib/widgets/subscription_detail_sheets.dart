@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'app_button.dart';
+import 'stored_icon_image.dart';
 
 class EditLine {
   final String label;
@@ -95,9 +94,7 @@ class SubscriptionDetailsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final item = subscription;
-    final start = item.startedOn == null
-        ? ''
-        : formatListDate(item.startedOn!);
+    final start = item.startedOn == null ? '' : formatListDate(item.startedOn!);
     return Column(
       spacing: 20,
       children: [
@@ -429,7 +426,7 @@ class _ServiceHeading extends StatelessWidget {
             ),
             child: iconFile == null
                 ? Image.asset(iconAsset, fit: BoxFit.contain)
-                : Image.file(File(iconFile!), fit: BoxFit.cover),
+                : StoredIconImage(path: iconFile!),
           ),
           SizedBox(
             width: double.infinity,

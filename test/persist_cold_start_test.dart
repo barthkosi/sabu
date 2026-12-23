@@ -71,8 +71,11 @@ void main() {
     ]);
     expect(store.items[2].price, 19.99);
     expect(store.subscriptionById('chowdeck'), isNull);
-    expect(store.items.last.iconFile, isNotNull);
-    expect(File(store.items.last.iconFile!).existsSync(), isTrue);
+    expect(store.items.last.iconFile, startsWith('custom_icons/'));
+    expect(
+      File(storage.resolveIconPath(store.items.last.iconFile!)).existsSync(),
+      isTrue,
+    );
     expect(store.history.any((entry) => entry.name == 'Chowdeck'), isTrue);
   }, skip: phase == null || dirPath == null);
 

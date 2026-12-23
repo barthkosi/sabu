@@ -24,7 +24,7 @@ class HomePage extends StatefulWidget {
   final bool expandAddSheet;
   final ServiceInfo? openService;
   final FormSeed seed;
-  final Future<String?> Function() pickImage;
+  final PickImage pickImage;
   final int? viewIndex;
   final bool editOpen;
   final bool confirmOpen;
