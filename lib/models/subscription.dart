@@ -381,10 +381,111 @@ String formatMoney(double amount, [String currencyCode = 'USD']) {
   return '$symbol${amount.toStringAsFixed(digits)}';
 }
 
-String formatDue(List<Subscription> items) {
+enum DuePeriod { week, month, year }
+
+const defaultDuePeriod = DuePeriod.month;
+
+const duePeriodOptions = ['Due This Week', 'Due This Month', 'Due This Year'];
+
+String duePeriodLabel(DuePeriod period) {
+  return switch (period) {
+    DuePeriod.week => 'Due This Week',
+    DuePeriod.month => 'Due This Month',
+    DuePeriod.year => 'Due This Year',
+  };
+}
+
+DuePeriod duePeriodFromLabel(String? label) {
+  return switch (label) {
+    'Due This Week' => DuePeriod.week,
+    'Due This Year' => DuePeriod.year,
+    _ => DuePeriod.month,
+  };
+}
+
+String duePeriodName(DuePeriod period) {
+  return switch (period) {
+    DuePeriod.week => 'week',
+    DuePeriod.month => 'month',
+    DuePeriod.year => 'year',
+  };
+}
+
+DuePeriod duePeriodFromName(String? name) {
+  return switch (name) {
+    'week' => DuePeriod.week,
+    'year' => DuePeriod.year,
+    _ => DuePeriod.month,
+  };
+}
+
+/// Monday-start calendar week that contains [now].
+DateTime startOfWeek(DateTime now) {
+  final today = dateOnly(now);
+  return today.subtract(Duration(days: today.weekday - DateTime.monday));
+}
+
+DateTime endOfWeek(DateTime now) {
+  return startOfWeek(now).add(const Duration(days: 6));
+}
+
+DateTime endOfDuePeriod(DateTime now, DuePeriod period) {
+  final today = dateOnly(now);
+  return switch (period) {
+    DuePeriod.week => endOfWeek(today),
+    DuePeriod.month => DateTime(today.year, today.month + 1, 0),
+    DuePeriod.year => DateTime(today.year, 12, 31),
+  };
+}
+
+bool dateInDuePeriod(DateTime date, DateTime now, DuePeriod period) {
+  final day = dateOnly(date);
+  final today = dateOnly(now);
+  return switch (period) {
+    DuePeriod.week =>
+      !day.isBefore(startOfWeek(today)) && !day.isAfter(endOfWeek(today)),
+    DuePeriod.month => day.year == today.year && day.month == today.month,
+    DuePeriod.year => day.year == today.year,
+  };
+}
+
+/// Charges whose due date falls in the selected calendar period.
+int dueCountInPeriod(Subscription item, DateTime now, DuePeriod period) {
+  final anchor = billingAnchor(item);
+  if (anchor == null) return 0;
+  final periodEnd = endOfDuePeriod(now, period);
+  var count = 0;
+  var index = 0;
+  var due = anchor;
+  while (!due.isAfter(periodEnd)) {
+    if (dateInDuePeriod(due, now, period)) count += 1;
+    index += 1;
+    due = occurrenceAt(anchor, item.cycle, index);
+    if (index > 10000) break;
+  }
+  return count;
+}
+
+double dueTotalForPeriod(
+  List<Subscription> items,
+  DateTime now,
+  DuePeriod period,
+) {
+  return items.fold<double>(
+    0,
+    (sum, item) => sum + item.price * dueCountInPeriod(item, now, period),
+  );
+}
+
+String formatDue(
+  List<Subscription> items, {
+  DateTime? now,
+  DuePeriod period = defaultDuePeriod,
+}) {
   if (items.isEmpty) return formatMoney(0);
+  final today = now ?? DateTime.now();
   final code = items.first.currencyCode;
-  final total = items.fold<double>(0, (sum, item) => sum + item.price);
+  final total = dueTotalForPeriod(items, today, period);
   final shared = items.every((item) => item.currencyCode == code);
   return formatMoney(total, shared ? code : 'USD');
 }
