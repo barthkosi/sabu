@@ -323,8 +323,16 @@ class AddServiceSheetState extends State<AddServiceSheet>
                         onVerticalDragEnd: _onDragEnd,
                         behavior: HitTestBehavior.opaque,
                         child: const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: SheetHandle(),
+                          padding: EdgeInsets.only(top: 7),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: SheetHandle(
+                              key: Key('add-sheet-grabber'),
+                              width: 36,
+                              height: 5,
+                              expand: false,
+                            ),
+                          ),
                         ),
                       ),
                     ),

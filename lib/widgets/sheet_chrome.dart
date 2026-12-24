@@ -15,20 +15,29 @@ const toggleTrackOff = Color(0xFF262626);
 const toggleTrackOn = Color(0xFF34C759);
 
 class SheetHandle extends StatelessWidget {
-  const SheetHandle({super.key});
+  final double width;
+  final double height;
+  final bool expand;
+
+  const SheetHandle({
+    super.key,
+    this.width = 52,
+    this.height = 6,
+    this.expand = true,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        width: 52,
-        height: 6,
-        decoration: BoxDecoration(
-          color: sheetHandleColor,
-          borderRadius: BorderRadius.circular(12),
-        ),
+    final pill = Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: sheetHandleColor,
+        borderRadius: BorderRadius.circular(height / 2),
       ),
     );
+    if (!expand) return pill;
+    return Center(child: pill);
   }
 }
 

@@ -68,6 +68,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Popular'), findsOneWidget);
+    final sheetTop = tester.getTopLeft(find.byKey(const Key('add-sheet'))).dy;
+    final grabber = find.byKey(const Key('add-sheet-grabber'));
+    expect(grabber, findsOneWidget);
+    expect(tester.getTopLeft(grabber).dy - sheetTop, 7);
+    expect(tester.getSize(grabber), const Size(36, 5));
+    expect(
+      tester.getCenter(grabber).dx,
+      tester.getCenter(find.byKey(const Key('add-sheet'))).dx,
+    );
     expect(find.text('Netflix'), findsOneWidget);
     expect(find.text('Nextflix'), findsNothing);
     expect(find.text('Amazon Prime Video'), findsOneWidget);
