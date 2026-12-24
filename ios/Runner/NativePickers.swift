@@ -20,11 +20,7 @@ final class NativePickersPlugin: NSObject {
   static func register(with registrar: FlutterApplicationRegistrar) -> NativePickersPlugin {
     let plugin = NativePickersPlugin(messenger: registrar.messenger())
     let factory = NativeMenuButtonFactory(channel: plugin.channel)
-    registrar.registerViewFactory(
-      factory,
-      withId: menuViewType,
-      gestureRecognizersBlockingPolicy: .doNotBlockGesture
-    )
+    registrar.register(factory, withId: menuViewType)
     return plugin
   }
 

@@ -78,6 +78,8 @@ class _NativeMenuAnchorState extends State<NativeMenuAnchor> {
                 '${widget.selected ?? ''}|${widget.options.join('\u0001')}',
               ),
               viewType: nativeMenuViewType,
+              gestureBlockingPolicy:
+                  UiKitViewGestureBlockingPolicy.doNotBlockGesture,
               layoutDirection: Directionality.of(context),
               creationParams: <String, Object?>{
                 'options': widget.options,
