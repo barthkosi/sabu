@@ -6,6 +6,7 @@ import '../models/catalog.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import 'sheet_chrome.dart';
+import 'sheet_motion.dart';
 
 typedef ServiceChosen =
     void Function(ServiceInfo service, {String? imagePath, String? customName});
@@ -33,15 +34,20 @@ class AddServiceSheet extends StatefulWidget {
 }
 
 class AddServiceSheetState extends State<AddServiceSheet>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late double _t;
   bool _dragging = false;
   double _dismissDrag = 0;
+  double _snapFrom = 0;
   var _closing = false;
   late final AnimationController _entrance;
+  late final AnimationController _snap;
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _formKey = GlobalKey();
+  final _sheetBox = GlobalKey();
+  final _searchScroll = ScrollController();
+  final _formScroll = ScrollController();
   double? _formHeight;
 
   @override
@@ -52,6 +58,22 @@ class AddServiceSheetState extends State<AddServiceSheet>
       vsync: this,
       duration: const Duration(milliseconds: 220),
     )..forward();
+    _snap = AnimationController(vsync: this, duration: sheetSnapDuration)
+      ..addListener(() {
+        if (!mounted) return;
+        setState(() {
+          _dismissDrag =
+              _snapFrom * (1 - Curves.easeOutCubic.transform(_snap.value));
+        });
+      })
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() {
+            _dragging = false;
+            _dismissDrag = 0;
+          });
+        }
+      });
     _search.addListener(() => setState(() {}));
     _searchFocus.addListener(() {
       if (_searchFocus.hasFocus) _expand();
@@ -74,6 +96,9 @@ class AddServiceSheetState extends State<AddServiceSheet>
     _search.dispose();
     _searchFocus.dispose();
     _entrance.dispose();
+    _snap.dispose();
+    _searchScroll.dispose();
+    _formScroll.dispose();
     super.dispose();
   }
 
@@ -103,8 +128,65 @@ class AddServiceSheetState extends State<AddServiceSheet>
     });
   }
 
+  bool _startedOnHandle(Offset global) {
+    final box = _sheetBox.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return false;
+    final local = box.globalToLocal(global);
+    return local.dy >= 0 && local.dy <= sheetContentInset;
+  }
+
+  void _stopSnap() {
+    if (_snap.isAnimating) _snap.stop();
+  }
+
+  void _springDismissDrag() {
+    if (_dismissDrag <= 0) {
+      setState(() {
+        _dragging = false;
+        _dismissDrag = 0;
+      });
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() {
+        _dragging = false;
+        _dismissDrag = 0;
+      });
+      return;
+    }
+    _snapFrom = _dismissDrag;
+    _snap.forward(from: 0);
+  }
+
+  void _onBodyDragUpdate(double dy) {
+    if (_closing) return;
+    _stopSnap();
+    setState(() {
+      _dragging = true;
+      _dismissDrag = (_dismissDrag + dy).clamp(0, 1000);
+    });
+  }
+
+  void _onBodyDragEnd(double velocityDy) {
+    if (_closing) return;
+    if (sheetDragPastThreshold(_dismissDrag, velocityDy)) {
+      if (widget.form != null) {
+        widget.onFormBack?.call();
+        setState(() {
+          _dragging = false;
+          _dismissDrag = 0;
+        });
+        return;
+      }
+      dismiss();
+      return;
+    }
+    _springDismissDrag();
+  }
+
   void _onDrag(DragUpdateDetails details) {
     if (_closing) return;
+    _stopSnap();
     if (widget.form != null) {
       setState(() {
         _dragging = true;
@@ -141,6 +223,10 @@ class AddServiceSheetState extends State<AddServiceSheet>
         return;
       }
       dismiss();
+      return;
+    }
+    if (_dismissDrag > 0) {
+      _springDismissDrag();
       return;
     }
     setState(() {
@@ -235,103 +321,124 @@ class AddServiceSheetState extends State<AddServiceSheet>
                 );
               },
               child: Material(
+                key: _sheetBox,
                 color: colors.bgSecondary,
                 borderRadius: BorderRadius.circular(32),
                 clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    if (showingForm)
-                      CustomScrollView(
-                        shrinkWrap: true,
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(
-                              sheetContentInset,
-                              sheetImageTopInset,
-                              sheetContentInset,
-                              sheetContentInset,
-                            ),
-                            sliver: SliverToBoxAdapter(
-                              child:
-                                  NotificationListener<
-                                    SizeChangedLayoutNotification
-                                  >(
-                                    onNotification: (_) {
-                                      WidgetsBinding.instance
-                                          .addPostFrameCallback((_) {
-                                            if (!mounted ||
-                                                widget.form == null) {
-                                              return;
-                                            }
-                                            final box =
-                                                _formKey.currentContext
-                                                        ?.findRenderObject()
-                                                    as RenderBox?;
-                                            if (box == null || !box.hasSize) {
-                                              return;
-                                            }
-                                            final next =
-                                                box.size.height +
-                                                sheetImageTopInset +
-                                                sheetContentInset;
-                                            if (_formHeight == next) return;
-                                            setState(() => _formHeight = next);
-                                          });
-                                      return true;
-                                    },
-                                    child: SizeChangedLayoutNotifier(
-                                      child: KeyedSubtree(
-                                        key: _formKey,
-                                        child: widget.form!,
-                                      ),
+                child: SheetDragRegion(
+                  scrollController: showingForm ? _formScroll : _searchScroll,
+                  ignorePointerDown: _startedOnHandle,
+                  onDragUpdate: _onBodyDragUpdate,
+                  onDragEnd: _onBodyDragEnd,
+                  child: Stack(
+                    children: [
+                      SheetContentSwitcher(
+                        switchKey: showingForm ? 'add-form' : 'add-search',
+                        child: showingForm
+                            ? CustomScrollView(
+                                controller: _formScroll,
+                                shrinkWrap: true,
+                                physics: const ClampingScrollPhysics(),
+                                slivers: [
+                                  SliverPadding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      sheetContentInset,
+                                      sheetImageTopInset,
+                                      sheetContentInset,
+                                      sheetContentInset,
+                                    ),
+                                    sliver: SliverToBoxAdapter(
+                                      child:
+                                          NotificationListener<
+                                            SizeChangedLayoutNotification
+                                          >(
+                                            onNotification: (_) {
+                                              WidgetsBinding.instance
+                                                  .addPostFrameCallback((_) {
+                                                    if (!mounted ||
+                                                        widget.form == null) {
+                                                      return;
+                                                    }
+                                                    final box =
+                                                        _formKey.currentContext
+                                                                ?.findRenderObject()
+                                                            as RenderBox?;
+                                                    if (box == null ||
+                                                        !box.hasSize) {
+                                                      return;
+                                                    }
+                                                    final next =
+                                                        box.size.height +
+                                                        sheetImageTopInset +
+                                                        sheetContentInset;
+                                                    if (_formHeight == next) {
+                                                      return;
+                                                    }
+                                                    setState(
+                                                      () => _formHeight = next,
+                                                    );
+                                                  });
+                                              return true;
+                                            },
+                                            child: SizeChangedLayoutNotifier(
+                                              child: KeyedSubtree(
+                                                key: _formKey,
+                                                child: widget.form!,
+                                              ),
+                                            ),
+                                          ),
                                     ),
                                   ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      CustomScrollView(
-                        slivers: [
-                          SliverPadding(
-                            padding: const EdgeInsets.all(sheetContentInset),
-                            sliver: SliverList(
-                              delegate: SliverChildListDelegate([
-                                _SearchField(
-                                  controller: _search,
-                                  focusNode: _searchFocus,
-                                  onTap: _expand,
-                                ),
-                                const SizedBox(height: 20),
-                                if (!searching) ...[
-                                  _PopularSection(
-                                    services: popularServices,
-                                    onSelect: (service) async =>
-                                        _choose(service),
-                                  ),
-                                  const SizedBox(height: 16),
                                 ],
-                                _AllSection(
-                                  services: all.toList(),
-                                  onSelect: (service) async => _choose(service),
-                                ),
-                              ]),
-                            ),
-                          ),
-                        ],
+                              )
+                            : CustomScrollView(
+                                controller: _searchScroll,
+                                physics: const ClampingScrollPhysics(),
+                                slivers: [
+                                  SliverPadding(
+                                    padding: const EdgeInsets.all(
+                                      sheetContentInset,
+                                    ),
+                                    sliver: SliverList(
+                                      delegate: SliverChildListDelegate([
+                                        _SearchField(
+                                          controller: _search,
+                                          focusNode: _searchFocus,
+                                          onTap: _expand,
+                                        ),
+                                        const SizedBox(height: 20),
+                                        if (!searching) ...[
+                                          _PopularSection(
+                                            services: popularServices,
+                                            onSelect: (service) async =>
+                                                _choose(service),
+                                          ),
+                                          const SizedBox(height: 16),
+                                        ],
+                                        _AllSection(
+                                          services: all.toList(),
+                                          onSelect: (service) async =>
+                                              _choose(service),
+                                        ),
+                                      ]),
+                                    ),
+                                  ),
+                                ],
+                              ),
                       ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: SheetGrabberBar(
-                        handleKey: const Key('add-sheet-handle'),
-                        grabberKey: const Key('add-sheet-grabber'),
-                        onVerticalDragUpdate: _onDrag,
-                        onVerticalDragEnd: _onDragEnd,
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: SheetGrabberBar(
+                          handleKey: const Key('add-sheet-handle'),
+                          grabberKey: const Key('add-sheet-grabber'),
+                          onVerticalDragUpdate: _onDrag,
+                          onVerticalDragEnd: _onDragEnd,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

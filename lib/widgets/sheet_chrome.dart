@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
+import 'sheet_motion.dart';
 import 'stored_icon_image.dart';
 
 const sheetHandleColor = Color(0x14FFFFFF);
@@ -106,10 +107,13 @@ class AppSheet extends StatefulWidget {
   State<AppSheet> createState() => AppSheetState();
 }
 
-class AppSheetState extends State<AppSheet>
-    with SingleTickerProviderStateMixin {
+class AppSheetState extends State<AppSheet> with TickerProviderStateMixin {
   late final AnimationController _controller;
+  late final AnimationController _snap;
+  final _scroll = ScrollController();
+  final _sheetBox = GlobalKey();
   double _drag = 0;
+  double _snapFrom = 0;
   var _closing = false;
   VoidCallback? _afterClose;
 
@@ -120,11 +124,26 @@ class AppSheetState extends State<AppSheet>
       vsync: this,
       duration: const Duration(milliseconds: 220),
     )..forward();
+    _snap = AnimationController(vsync: this, duration: sheetSnapDuration)
+      ..addListener(() {
+        if (!mounted) return;
+        setState(() {
+          _drag =
+              _snapFrom * (1 - Curves.easeOutCubic.transform(_snap.value));
+        });
+      })
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _drag = 0);
+        }
+      });
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _snap.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -138,21 +157,54 @@ class AppSheetState extends State<AppSheet>
     });
   }
 
+  bool _startedOnHandle(Offset global) {
+    if (!widget.showHandle) return false;
+    final box = _sheetBox.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return false;
+    final local = box.globalToLocal(global);
+    return local.dy >= 0 && local.dy <= sheetContentInset;
+  }
+
+  void _stopSnap() {
+    if (_snap.isAnimating) _snap.stop();
+  }
+
   void _onDragUpdate(DragUpdateDetails details) {
+    _applyDrag(details.delta.dy);
+  }
+
+  void _applyDrag(double dy) {
     if (_closing) return;
+    _stopSnap();
     setState(() {
-      _drag = (_drag + details.delta.dy).clamp(0, 1000);
+      _drag = (_drag + dy).clamp(0, 1000);
     });
   }
 
   void _onDragEnd(DragEndDetails details) {
+    _finishDrag(details.velocity.pixelsPerSecond.dy);
+  }
+
+  void _finishDrag(double velocityDy) {
     if (_closing) return;
-    final flung = details.velocity.pixelsPerSecond.dy > 700;
-    if (_drag > 96 || flung) {
+    if (sheetDragPastThreshold(_drag, velocityDy)) {
       widget.onDismiss();
       return;
     }
-    setState(() => _drag = 0);
+    _springBack();
+  }
+
+  void _springBack() {
+    if (_drag <= 0) {
+      setState(() => _drag = 0);
+      return;
+    }
+    if (MediaQuery.disableAnimationsOf(context)) {
+      setState(() => _drag = 0);
+      return;
+    }
+    _snapFrom = _drag;
+    _snap.forward(from: 0);
   }
 
   @override
@@ -170,6 +222,7 @@ class AppSheetState extends State<AppSheet>
       media.viewInsets.bottom,
     );
     final maxHeight = media.size.height - media.viewPadding.top - 20 - bottom;
+    final drag = _drag;
     return Positioned.fill(
       child: Stack(
         children: [
@@ -190,35 +243,49 @@ class AppSheetState extends State<AppSheet>
                 final t = Curves.easeOutCubic.transform(_controller.value);
                 final travel = MediaQuery.sizeOf(context).height;
                 return Transform.translate(
-                  offset: Offset(0, (1 - t) * travel + _drag),
+                  offset: Offset(0, (1 - t) * travel + drag),
                   child: child,
                 );
               },
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxHeight: maxHeight),
                 child: Material(
+                  key: _sheetBox,
                   color: colors.bgSecondary,
                   borderRadius: BorderRadius.circular(32),
                   clipBehavior: Clip.antiAlias,
-                  child: Stack(
-                    children: [
-                      CustomScrollView(
-                        shrinkWrap: true,
-                        slivers: [
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(
-                              sheetContentInset,
-                              widget.showHandle ? sheetImageTopInset : 20,
-                              sheetContentInset,
-                              sheetContentInset,
+                  child: SheetDragRegion(
+                    scrollController: _scroll,
+                    ignorePointerDown: _startedOnHandle,
+                    onDragUpdate: _applyDrag,
+                    onDragEnd: _finishDrag,
+                    child: Stack(
+                      children: [
+                        CustomScrollView(
+                          controller: _scroll,
+                          shrinkWrap: true,
+                          physics: const ClampingScrollPhysics(),
+                          slivers: [
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                sheetContentInset,
+                                widget.showHandle ? sheetImageTopInset : 20,
+                                sheetContentInset,
+                                sheetContentInset,
+                              ),
+                              sliver: SliverToBoxAdapter(
+                                child: SheetContentSwitcher(
+                                  switchKey: widget.child.runtimeType,
+                                  child: widget.child,
+                                ),
+                              ),
                             ),
-                            sliver: SliverToBoxAdapter(child: widget.child),
-                          ),
-                        ],
-                      ),
-                      if (widget.showHandle)
-                        Positioned(top: 0, left: 0, right: 0, child: handle),
-                    ],
+                          ],
+                        ),
+                        if (widget.showHandle)
+                          Positioned(top: 0, left: 0, right: 0, child: handle),
+                      ],
+                    ),
                   ),
                 ),
               ),
