@@ -60,7 +60,7 @@ void main() {
     await tester.pumpWidget(app(const HomePage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Due This Week'), findsOneWidget);
+    expect(find.text('Due This Month'), findsOneWidget);
     expect(find.text('Subscriptions'), findsOneWidget);
     expect(find.text('Due Date'), findsOneWidget);
 

@@ -6,7 +6,9 @@ import '../models/subscription.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_typography.dart';
 import '../services/gallery_image.dart';
+import '../services/native_pickers.dart';
 import 'app_button.dart';
+import 'native_menu_anchor.dart';
 import 'sheet_chrome.dart';
 import 'stored_icon_image.dart';
 
@@ -133,50 +135,10 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
     setState(() => _imagePath = path);
   }
 
-  Future<String?> _pick(
-    BuildContext fieldContext,
-    List<String> options,
-    String? current,
-  ) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final colors = context.colors;
-    final type = context.typography;
-    final box = fieldContext.findRenderObject()! as RenderBox;
-    final overlay =
-        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
-    final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final selected = showMenu<String>(
-      context: context,
-      color: colors.bgSecondary,
-      surfaceTintColor: Colors.transparent,
-      position: RelativeRect.fromRect(
-        origin & box.size,
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        for (final option in options)
-          PopupMenuItem<String>(
-            value: option,
-            child: Text(
-              option,
-              style: type.labelSm.copyWith(
-                color: option == current
-                    ? colors.contentPrimary
-                    : colors.contentTertiary,
-              ),
-            ),
-          ),
-      ],
-    );
-    return selected;
-  }
-
   Future<DateTime?> _pickDate(DateTime? current) {
-    FocusManager.instance.primaryFocus?.unfocus();
-    final now = DateTime.now();
-    return showDatePicker(
+    return NativePickers.pickDate(
       context: context,
-      initialDate: current ?? DateTime(now.year, now.month, now.day),
+      current: current,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035, 12, 31),
     );
@@ -230,24 +192,9 @@ class _SubscriptionFormSheetState extends State<SubscriptionFormSheet> {
       trialStart: _trialStart,
       trialEnd: _trialEnd,
       reminder: _reminder,
-      onCurrency: (fieldContext) async {
-        final value = await _pick(fieldContext, currencyOptions, _currency);
-        if (value != null) {
-          setState(() => _currency = value);
-        }
-      },
-      onCategory: (fieldContext) async {
-        final value = await _pick(fieldContext, categoryOptions, _category);
-        if (value != null) {
-          setState(() => _category = value);
-        }
-      },
-      onCycle: (fieldContext) async {
-        final value = await _pick(fieldContext, cycleOptions, _cycle);
-        if (value != null) {
-          setState(() => _cycle = value);
-        }
-      },
+      onCurrency: (value) => setState(() => _currency = value),
+      onCategory: (value) => setState(() => _category = value),
+      onCycle: (value) => setState(() => _cycle = value),
       onStartDate: () async {
         final value = await _pickDate(_startDate);
         if (value != null) {
@@ -303,9 +250,9 @@ class _FormBody extends StatelessWidget {
   final DateTime? trialStart;
   final DateTime? trialEnd;
   final bool reminder;
-  final Future<void> Function(BuildContext context) onCurrency;
-  final Future<void> Function(BuildContext context) onCategory;
-  final Future<void> Function(BuildContext context) onCycle;
+  final ValueChanged<String> onCurrency;
+  final ValueChanged<String> onCategory;
+  final ValueChanged<String> onCycle;
   final VoidCallback onStartDate;
   final ValueChanged<bool> onTrialChanged;
   final VoidCallback onTrialStart;
@@ -457,45 +404,45 @@ class _FormBody extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: Builder(
-                        builder: (fieldContext) {
-                          return FieldShell(
-                            key: const Key('currency-field'),
-                            showChevron: true,
-                            onTap: () => onCurrency(fieldContext),
-                            child: Text(currency, style: valueStyle),
-                          );
-                        },
+                      child: NativeMenuAnchor(
+                        options: currencyOptions,
+                        selected: currency,
+                        onSelected: onCurrency,
+                        child: FieldShell(
+                          key: const Key('currency-field'),
+                          showChevron: true,
+                          child: Text(currency, style: valueStyle),
+                        ),
                       ),
                     ),
                   ],
                 ),
-                Builder(
-                  builder: (fieldContext) {
-                    return FieldShell(
-                      key: const Key('category-field'),
-                      showChevron: true,
-                      onTap: () => onCategory(fieldContext),
-                      child: Text(
-                        category ?? 'Category',
-                        style: category == null ? placeholderStyle : valueStyle,
-                      ),
-                    );
-                  },
+                NativeMenuAnchor(
+                  options: categoryOptions,
+                  selected: category,
+                  onSelected: onCategory,
+                  child: FieldShell(
+                    key: const Key('category-field'),
+                    showChevron: true,
+                    child: Text(
+                      category ?? 'Category',
+                      style: category == null ? placeholderStyle : valueStyle,
+                    ),
+                  ),
                 ),
                 Row(
                   spacing: 12,
                   children: [
                     Expanded(
-                      child: Builder(
-                        builder: (fieldContext) {
-                          return FieldShell(
-                            key: const Key('cycle-field'),
-                            showChevron: true,
-                            onTap: () => onCycle(fieldContext),
-                            child: Text(cycle, style: valueStyle),
-                          );
-                        },
+                      child: NativeMenuAnchor(
+                        options: cycleOptions,
+                        selected: cycle,
+                        onSelected: onCycle,
+                        child: FieldShell(
+                          key: const Key('cycle-field'),
+                          showChevron: true,
+                          child: Text(cycle, style: valueStyle),
+                        ),
                       ),
                     ),
                     Expanded(

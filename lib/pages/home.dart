@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -14,10 +15,12 @@ import '../theme/system_overlay.dart';
 import '../widgets/add_service_sheet.dart';
 import '../widgets/app_button.dart';
 import '../widgets/icon_button_base.dart';
+import '../widgets/native_menu_anchor.dart';
 import '../widgets/sheet_chrome.dart';
 import '../widgets/sort_menu.dart';
 import '../widgets/subscription_detail_sheets.dart';
 import '../widgets/subscription_form_sheet.dart';
+import '../services/native_pickers.dart';
 
 class HomePage extends StatefulWidget {
   final bool openAddSheet;
@@ -33,6 +36,7 @@ class HomePage extends StatefulWidget {
   final String? initialToast;
   final bool sortMenuOpen;
   final SubscriptionSort initialSort;
+  final DuePeriod? initialDuePeriod;
   final DateTime Function() now;
 
   const HomePage({
@@ -50,6 +54,7 @@ class HomePage extends StatefulWidget {
     this.initialToast,
     this.sortMenuOpen = false,
     this.initialSort = SubscriptionSort.dueDate,
+    this.initialDuePeriod,
     this.now = DateTime.now,
   });
 
@@ -444,6 +449,7 @@ class _HomePageState extends State<HomePage> {
     final type = context.typography;
     final store = SubscriptionScope.of(context);
     final subscriptions = store.items;
+    final period = widget.initialDuePeriod ?? store.duePeriod;
     final visible = sortedIndexes(subscriptions, _sort, now: widget.now());
     final countLabel = subscriptions.isEmpty
         ? 'Subscriptions'
@@ -550,39 +556,54 @@ class _HomePageState extends State<HomePage> {
                               child: Column(
                                 spacing: 8,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colors.bgSecondary,
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      spacing: 4,
-                                      children: [
-                                        Text(
-                                          'Due This Week',
-                                          style: type.labelMd.copyWith(
-                                            color: colors.contentPrimary,
+                                  NativeMenuAnchor(
+                                    key: const Key('due-period-button'),
+                                    options: duePeriodOptions,
+                                    selected: duePeriodLabel(period),
+                                    optionKey: (option) => 'period-$option',
+                                    onSelected: (label) {
+                                      store.setDuePeriod(
+                                        duePeriodFromLabel(label),
+                                      );
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 8,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: colors.bgSecondary,
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        spacing: 4,
+                                        children: [
+                                          Text(
+                                            duePeriodLabel(period),
+                                            style: type.labelMd.copyWith(
+                                              color: colors.contentPrimary,
+                                            ),
                                           ),
-                                        ),
-                                        SvgPicture.asset(
-                                          'assets/icons/chevron-down.svg',
-                                          width: 20,
-                                          height: 20,
-                                          colorFilter: ColorFilter.mode(
-                                            colors.contentPrimary,
-                                            BlendMode.srcIn,
+                                          SvgPicture.asset(
+                                            'assets/icons/chevron-down.svg',
+                                            width: 20,
+                                            height: 20,
+                                            colorFilter: ColorFilter.mode(
+                                              colors.contentPrimary,
+                                              BlendMode.srcIn,
+                                            ),
                                           ),
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                   Text(
-                                    formatDue(subscriptions),
+                                    formatDue(
+                                      subscriptions,
+                                      now: widget.now(),
+                                      period: period,
+                                    ),
                                     textAlign: TextAlign.center,
                                     style: type.display.copyWith(
                                       height: 76.8 / 64,
@@ -610,13 +631,19 @@ class _HomePageState extends State<HomePage> {
                                           ),
                                         ),
                                       ),
-                                      _SortButton(
+                                      _SortMenuButton(
                                         sortKey: _sortKey,
                                         open: _sortMenuOpen,
-                                        label: sortLabel(_sort),
-                                        onTap: () => setState(
+                                        sort: _sort,
+                                        onToggleFallback: () => setState(
                                           () => _sortMenuOpen = !_sortMenuOpen,
                                         ),
+                                        onSelect: (sort) {
+                                          setState(() {
+                                            _sort = sort;
+                                            _sortMenuOpen = false;
+                                          });
+                                        },
                                       ),
                                     ],
                                   ),
@@ -747,6 +774,64 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SortMenuButton extends StatelessWidget {
+  final GlobalKey sortKey;
+  final bool open;
+  final SubscriptionSort sort;
+  final VoidCallback onToggleFallback;
+  final ValueChanged<SubscriptionSort> onSelect;
+
+  const _SortMenuButton({
+    required this.sortKey,
+    required this.open,
+    required this.sort,
+    required this.onToggleFallback,
+    required this.onSelect,
+  });
+
+  SubscriptionSort _sortFromLabel(String label) {
+    return switch (label) {
+      'Alphabetical' => SubscriptionSort.alphabetical,
+      'Price' => SubscriptionSort.price,
+      _ => SubscriptionSort.dueDate,
+    };
+  }
+
+  Future<void> _openAndroidMenu(BuildContext context) async {
+    final value = await NativePickers.showPopupMenu(
+      context: context,
+      options: const ['Due Date', 'Alphabetical', 'Price'],
+      selected: sortLabel(sort),
+      optionKey: (option) => 'sort-$option',
+    );
+    if (value != null) onSelect(_sortFromLabel(value));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final button = _SortButton(
+      sortKey: sortKey,
+      open: open,
+      label: sortLabel(sort),
+      onTap: () {
+        if (useNativePickers &&
+            defaultTargetPlatform == TargetPlatform.android) {
+          _openAndroidMenu(context);
+          return;
+        }
+        onToggleFallback();
+      },
+    );
+    if (!useNativeIosMenus) return button;
+    return NativeMenuAnchor(
+      options: const ['Due Date', 'Alphabetical', 'Price'],
+      selected: sortLabel(sort),
+      onSelected: (label) => onSelect(_sortFromLabel(label)),
+      child: button,
     );
   }
 }
