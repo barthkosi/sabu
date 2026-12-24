@@ -68,6 +68,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Search'), findsOneWidget);
     expect(find.text('Popular'), findsOneWidget);
+    final sheet = find.byKey(const Key('add-sheet'));
+    final sheetTop = tester.getTopLeft(sheet).dy;
+    final sheetLeft = tester.getTopLeft(sheet).dx;
+    final searchBar = find.byKey(const Key('service-search-bar'));
+    final searchTop = tester.getTopLeft(searchBar).dy;
+    final searchLeft = tester.getTopLeft(searchBar).dx;
+    final grabber = find.byKey(const Key('add-sheet-grabber'));
+    expect(grabber, findsOneWidget);
+    expect(searchLeft - sheetLeft, searchTop - sheetTop);
+    expect(tester.getSize(grabber), const Size(36, 5));
+    expect(
+      tester.getTopLeft(grabber).dy - sheetTop,
+      searchTop - tester.getBottomLeft(grabber).dy,
+    );
+    expect(tester.getCenter(grabber).dx, tester.getCenter(sheet).dx);
     expect(find.text('Netflix'), findsOneWidget);
     expect(find.text('Nextflix'), findsNothing);
     expect(find.text('Amazon Prime Video'), findsOneWidget);
@@ -225,6 +240,15 @@ void main() {
     expect(find.text('Popular'), findsNothing);
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.byKey(const Key('add-sheet-handle')), findsOneWidget);
+    final formSheetTop = tester
+        .getTopLeft(find.byKey(const Key('add-sheet')))
+        .dy;
+    final formGrabber = find.byKey(const Key('add-sheet-grabber'));
+    expect(tester.getTopLeft(formGrabber).dy - formSheetTop, 3.5);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('custom-icon'))).dy - formSheetTop,
+      20,
+    );
 
     final formTop = tester.getTopLeft(find.byKey(const Key('add-sheet'))).dy;
     final formHeight = tester
