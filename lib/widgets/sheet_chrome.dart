@@ -189,6 +189,10 @@ class AppSheetState extends State<AppSheet> with TickerProviderStateMixin {
     if (_closing) return;
     if (sheetDragPastThreshold(_drag, velocityDy)) {
       widget.onDismiss();
+      // Edit/confirm dismiss can keep the same sheet mounted and swap content.
+      if (mounted && !_closing) {
+        setState(() => _drag = 0);
+      }
       return;
     }
     _springBack();

@@ -294,6 +294,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('price-field')), findsNothing);
     expect(find.text('Times Paid'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('sheet-handle'))).dy,
+      lessThan(500),
+    );
   });
 
   testWidgets('tapping search and a service still works after body drag setup', (
