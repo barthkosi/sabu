@@ -193,7 +193,7 @@ class AddServiceSheetState extends State<AddServiceSheet>
         if (!mounted || widget.form == null) return;
         final box = _formKey.currentContext?.findRenderObject() as RenderBox?;
         if (box == null || !box.hasSize) return;
-        final next = box.size.height + 40;
+        final next = box.size.height + sheetContentInset * 2;
         if (_formHeight == next) return;
         setState(() => _formHeight = next);
       });
@@ -245,7 +245,7 @@ class AddServiceSheetState extends State<AddServiceSheet>
                         shrinkWrap: true,
                         slivers: [
                           SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
+                            padding: const EdgeInsets.all(sheetContentInset),
                             sliver: SliverToBoxAdapter(
                               child:
                                   NotificationListener<
@@ -265,7 +265,9 @@ class AddServiceSheetState extends State<AddServiceSheet>
                                             if (box == null || !box.hasSize) {
                                               return;
                                             }
-                                            final next = box.size.height + 40;
+                                            final next =
+                                                box.size.height +
+                                                sheetContentInset * 2;
                                             if (_formHeight == next) return;
                                             setState(() => _formHeight = next);
                                           });
@@ -286,7 +288,7 @@ class AddServiceSheetState extends State<AddServiceSheet>
                       CustomScrollView(
                         slivers: [
                           SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(12, 28, 12, 12),
+                            padding: const EdgeInsets.all(sheetContentInset),
                             sliver: SliverList(
                               delegate: SliverChildListDelegate([
                                 _SearchField(
@@ -316,24 +318,11 @@ class AddServiceSheetState extends State<AddServiceSheet>
                       top: 0,
                       left: 0,
                       right: 0,
-                      height: 28,
-                      child: GestureDetector(
-                        key: const Key('add-sheet-handle'),
+                      child: SheetGrabberBar(
+                        handleKey: const Key('add-sheet-handle'),
+                        grabberKey: const Key('add-sheet-grabber'),
                         onVerticalDragUpdate: _onDrag,
                         onVerticalDragEnd: _onDragEnd,
-                        behavior: HitTestBehavior.opaque,
-                        child: const Padding(
-                          padding: EdgeInsets.only(top: 7),
-                          child: Align(
-                            alignment: Alignment.topCenter,
-                            child: SheetHandle(
-                              key: Key('add-sheet-grabber'),
-                              width: 36,
-                              height: 5,
-                              expand: false,
-                            ),
-                          ),
-                        ),
                       ),
                     ),
                   ],
@@ -363,6 +352,7 @@ class _SearchField extends StatelessWidget {
     final colors = context.colors;
     final type = context.typography;
     return Container(
+      key: const Key('service-search-bar'),
       height: 44,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(

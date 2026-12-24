@@ -14,6 +14,14 @@ const toggleTrackOff = Color(0xFF262626);
 
 const toggleTrackOn = Color(0xFF34C759);
 
+/// Horizontal inset of sheet content. Grabber modals use the same value
+/// as the top inset so the first control sits equally far from each edge.
+const sheetContentInset = 12.0;
+
+const sheetGrabberWidth = 36.0;
+
+const sheetGrabberHeight = 5.0;
+
 class SheetHandle extends StatelessWidget {
   final double width;
   final double height;
@@ -38,6 +46,43 @@ class SheetHandle extends StatelessWidget {
     );
     if (!expand) return pill;
     return Center(child: pill);
+  }
+}
+
+class SheetGrabberBar extends StatelessWidget {
+  final Key handleKey;
+  final Key? grabberKey;
+  final GestureDragUpdateCallback onVerticalDragUpdate;
+  final GestureDragEndCallback onVerticalDragEnd;
+
+  const SheetGrabberBar({
+    super.key,
+    required this.handleKey,
+    required this.onVerticalDragUpdate,
+    required this.onVerticalDragEnd,
+    this.grabberKey,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: handleKey,
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: onVerticalDragUpdate,
+      onVerticalDragEnd: onVerticalDragEnd,
+      child: SizedBox(
+        height: sheetContentInset,
+        width: double.infinity,
+        child: Center(
+          child: SheetHandle(
+            key: grabberKey,
+            width: sheetGrabberWidth,
+            height: sheetGrabberHeight,
+            expand: false,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -108,16 +153,11 @@ class AppSheetState extends State<AppSheet>
 
   @override
   Widget build(BuildContext context) {
-    final handle = GestureDetector(
-      key: const Key('sheet-handle'),
-      behavior: HitTestBehavior.opaque,
+    final handle = SheetGrabberBar(
+      handleKey: const Key('sheet-handle'),
+      grabberKey: const Key('sheet-grabber'),
       onVerticalDragUpdate: _onDragUpdate,
       onVerticalDragEnd: _onDragEnd,
-      child: const SizedBox(
-        height: 28,
-        width: double.infinity,
-        child: Padding(padding: EdgeInsets.only(top: 8), child: SheetHandle()),
-      ),
     );
     final colors = context.colors;
     final media = MediaQuery.of(context);
@@ -163,10 +203,10 @@ class AppSheetState extends State<AppSheet>
                         slivers: [
                           SliverPadding(
                             padding: EdgeInsets.fromLTRB(
-                              12,
-                              widget.showHandle ? 28 : 20,
-                              12,
-                              12,
+                              sheetContentInset,
+                              widget.showHandle ? sheetContentInset : 20,
+                              sheetContentInset,
+                              sheetContentInset,
                             ),
                             sliver: SliverToBoxAdapter(child: widget.child),
                           ),
