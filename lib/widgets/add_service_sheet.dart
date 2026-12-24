@@ -193,7 +193,7 @@ class AddServiceSheetState extends State<AddServiceSheet>
         if (!mounted || widget.form == null) return;
         final box = _formKey.currentContext?.findRenderObject() as RenderBox?;
         if (box == null || !box.hasSize) return;
-        final next = box.size.height + sheetContentInset * 2;
+        final next = box.size.height + sheetImageTopInset + sheetContentInset;
         if (_formHeight == next) return;
         setState(() => _formHeight = next);
       });
@@ -245,7 +245,12 @@ class AddServiceSheetState extends State<AddServiceSheet>
                         shrinkWrap: true,
                         slivers: [
                           SliverPadding(
-                            padding: const EdgeInsets.all(sheetContentInset),
+                            padding: const EdgeInsets.fromLTRB(
+                              sheetContentInset,
+                              sheetImageTopInset,
+                              sheetContentInset,
+                              sheetContentInset,
+                            ),
                             sliver: SliverToBoxAdapter(
                               child:
                                   NotificationListener<
@@ -267,7 +272,8 @@ class AddServiceSheetState extends State<AddServiceSheet>
                                             }
                                             final next =
                                                 box.size.height +
-                                                sheetContentInset * 2;
+                                                sheetImageTopInset +
+                                                sheetContentInset;
                                             if (_formHeight == next) return;
                                             setState(() => _formHeight = next);
                                           });

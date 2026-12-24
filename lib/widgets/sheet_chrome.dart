@@ -14,9 +14,13 @@ const toggleTrackOff = Color(0xFF262626);
 
 const toggleTrackOn = Color(0xFF34C759);
 
-/// Horizontal inset of sheet content. Grabber modals use the same value
-/// as the top inset so the first control sits equally far from each edge.
+/// Horizontal inset of sheet content. The search sheet uses the same value
+/// as the top inset so the search bar sits equally far from each edge.
 const sheetContentInset = 12.0;
+
+/// Extra space above the service image on form and details modals.
+/// The grabber pill stays in the 12px band at the top of the sheet.
+const sheetImageTopInset = sheetContentInset + 8;
 
 const sheetGrabberWidth = 36.0;
 
@@ -204,7 +208,7 @@ class AppSheetState extends State<AppSheet>
                           SliverPadding(
                             padding: EdgeInsets.fromLTRB(
                               sheetContentInset,
-                              widget.showHandle ? sheetContentInset : 20,
+                              widget.showHandle ? sheetImageTopInset : 20,
                               sheetContentInset,
                               sheetContentInset,
                             ),

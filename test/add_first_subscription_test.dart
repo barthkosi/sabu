@@ -240,6 +240,15 @@ void main() {
     expect(find.text('Popular'), findsNothing);
     expect(find.text('Free Trial?'), findsOneWidget);
     expect(find.byKey(const Key('add-sheet-handle')), findsOneWidget);
+    final formSheetTop = tester
+        .getTopLeft(find.byKey(const Key('add-sheet')))
+        .dy;
+    final formGrabber = find.byKey(const Key('add-sheet-grabber'));
+    expect(tester.getTopLeft(formGrabber).dy - formSheetTop, 3.5);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('custom-icon'))).dy - formSheetTop,
+      20,
+    );
 
     final formTop = tester.getTopLeft(find.byKey(const Key('add-sheet'))).dy;
     final formHeight = tester
