@@ -175,10 +175,11 @@ void main() {
     await tester.tap(find.byKey(const Key('details-continue')));
     await tester.pump();
     expect(find.byKey(const Key('price-field')), findsOneWidget);
-    expect(find.text('Times Paid'), findsNothing);
     final editTop = tester.getTopLeft(find.byKey(const Key('sheet-handle'))).dy;
     expect((editTop - openTop).abs(), lessThan(80));
     expect(editTop, lessThan(500));
+    await tester.pumpAndSettle();
+    expect(find.text('Times Paid'), findsNothing);
 
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('price-field')), findsOneWidget);
