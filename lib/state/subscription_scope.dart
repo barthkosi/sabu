@@ -8,6 +8,7 @@ class SubscriptionStore extends ChangeNotifier {
   final List<Subscription> items = [];
   final List<HistoryEntry> history = [];
   SubscriptionStorage? storage;
+  DuePeriod duePeriod = defaultDuePeriod;
   var _nextId = 1;
   Future<void> _saveChain = Future.value();
 
@@ -20,8 +21,16 @@ class SubscriptionStore extends ChangeNotifier {
     history
       ..clear()
       ..addAll(loaded.history);
+    duePeriod = loaded.duePeriod;
     syncPayments(DateTime.now());
     notifyListeners();
+  }
+
+  void setDuePeriod(DuePeriod period) {
+    if (duePeriod == period) return;
+    duePeriod = period;
+    notifyListeners();
+    unawaited(_persistImagesThenSave());
   }
 
   Future<void> persist() => _persistImagesThenSave();
@@ -102,7 +111,9 @@ class SubscriptionStore extends ChangeNotifier {
       }
     }
     if (changed) notifyListeners();
-    await disk.save(StoredState(subscriptions: items, history: history));
+    await disk.save(
+      StoredState(subscriptions: items, history: history, duePeriod: duePeriod),
+    );
   }
 
   void _syncHistory() {
@@ -200,7 +211,8 @@ class SubscriptionStore extends ChangeNotifier {
     return -1;
   }
 
-  double get dueTotal => items.fold(0, (sum, item) => sum + item.price);
+  double dueTotal([DateTime? now]) =>
+      dueTotalForPeriod(items, now ?? DateTime.now(), duePeriod);
 }
 
 class SubscriptionScope extends InheritedNotifier<SubscriptionStore> {

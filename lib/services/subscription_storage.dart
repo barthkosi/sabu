@@ -8,8 +8,13 @@ import '../models/subscription.dart';
 class StoredState {
   final List<Subscription> subscriptions;
   final List<HistoryEntry> history;
+  final DuePeriod duePeriod;
 
-  const StoredState({required this.subscriptions, required this.history});
+  const StoredState({
+    required this.subscriptions,
+    required this.history,
+    this.duePeriod = defaultDuePeriod,
+  });
 }
 
 class SubscriptionStorage {
@@ -56,6 +61,7 @@ class SubscriptionStorage {
         for (final item in map['history'] as List? ?? const [])
           HistoryEntry.fromJson(Map<String, Object?>.from(item as Map)),
       ],
+      duePeriod: duePeriodFromName(map['duePeriod'] as String?),
     );
   }
 
@@ -65,6 +71,7 @@ class SubscriptionStorage {
         for (final item in state.subscriptions) _subscriptionJson(item),
       ],
       'history': [for (final item in state.history) _historyJson(item)],
+      'duePeriod': duePeriodName(state.duePeriod),
     });
   }
 
